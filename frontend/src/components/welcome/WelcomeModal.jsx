@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from "react";
 
-// Recursos enlazados desde el modal. Reemplaza estas rutas cuando subas
-// los archivos definitivos:
-//   - PDF: colócalo en `frontend/public/guia-viverapp.pdf` para que se sirva
-//     directamente desde la raíz.
-//   - Video: pega la URL pública (YouTube, Vimeo, etc.) en VIDEO_URL.
+// Recursos servidos desde `frontend/public/` (ruta raíz del sitio).
 const PDF_URL = "/guia-viverapp.pdf";
-const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"; // placeholder
+const VIDEO_URL = "/pedidos-de-principio-a-fin.mp4";
+const VIDEO_TITLE = "Pedidos, de principio a fin";
 
 // Keys de localStorage para recordar la preferencia del usuario.
 export const WELCOME_SEEN_KEY = "viverapp_welcome_seen";
@@ -28,6 +25,8 @@ export function shouldShowWelcomeOnStart() {
 
 export default function WelcomeModal({ open, onClose }) {
   const [showOnStart, setShowOnStart] = useState(false);
+  // Reproductor del vídeo explicativo dentro de la propia app.
+  const [videoOpen, setVideoOpen] = useState(false);
 
   // Sincroniza el checkbox con lo que hubiera guardado el usuario en una
   // visita anterior (si reabre el modal desde el botón "?" esperamos ver
@@ -60,6 +59,7 @@ export default function WelcomeModal({ open, onClose }) {
   if (!open) return null;
 
   return (
+    <>
     <div
       style={{
         position: "fixed",
@@ -145,23 +145,22 @@ export default function WelcomeModal({ open, onClose }) {
             <span style={{ fontWeight: 900, color: "#1d4ed8" }}>Descargar →</span>
           </a>
 
-          <a
-            href={VIDEO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={resourceLinkStyle("#b45309", "rgba(245,158,11,0.10)", "rgba(245,158,11,0.30)")}
+          <button
+            type="button"
+            onClick={() => setVideoOpen(true)}
+            style={{ ...resourceLinkStyle("#b45309", "rgba(245,158,11,0.10)", "rgba(245,158,11,0.30)"), width: "100%", cursor: "pointer", textAlign: "left" }}
           >
             <span style={{ fontSize: 22 }}>🎬</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 900, color: "#0f172a" }}>
-                Vídeo explicativo
+                Vídeo explicativo · {VIDEO_TITLE}
               </div>
               <div style={{ fontSize: 13, color: "#64748b", fontWeight: 700 }}>
-                Tutorial paso a paso para empezar en pocos minutos.
+                Cómo se hace un pedido: crear, aprobar y servir.
               </div>
             </div>
             <span style={{ fontWeight: 900, color: "#b45309" }}>Ver →</span>
-          </a>
+          </button>
         </div>
 
         <label
@@ -217,6 +216,36 @@ export default function WelcomeModal({ open, onClose }) {
         </div>
       </div>
     </div>
+
+    {videoOpen ? (
+      <div
+        onClick={() => setVideoOpen(false)}
+        style={{ position: "fixed", inset: 0, background: "rgba(2,6,23,0.85)", backdropFilter: "blur(4px)", zIndex: 1500, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: "min(1100px, 96vw)", background: "#0b1220", borderRadius: 20, overflow: "hidden", boxShadow: "0 30px 90px rgba(2,6,23,0.6)" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px", background: "linear-gradient(100deg, #0f5132 0%, #14663f 55%, #0ea5e9 160%)" }}>
+            <div style={{ color: "#fff", fontWeight: 900, fontSize: 18 }}>🎬 {VIDEO_TITLE}</div>
+            <button
+              type="button"
+              onClick={() => setVideoOpen(false)}
+              style={{ padding: "8px 16px", borderRadius: 12, border: "2px solid rgba(255,255,255,0.35)", background: "#ef4444", color: "#fff", fontWeight: 900, cursor: "pointer" }}
+            >
+              ✕ Cerrar
+            </button>
+          </div>
+          <video
+            src={VIDEO_URL}
+            controls
+            autoPlay
+            style={{ display: "block", width: "100%", maxHeight: "80vh", background: "#000" }}
+          />
+        </div>
+      </div>
+    ) : null}
+    </>
   );
 }
 
