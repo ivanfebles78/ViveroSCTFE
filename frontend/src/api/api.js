@@ -177,15 +177,44 @@ export const getMovimientos = async () => {
 };
 
 export const createMovimiento = async (payload) => {
+  // Las entradas al vivero con tamaño semillero llevan una ficha de propagación
+  // adjunta en `__ficha` (File). En ese caso va por el endpoint multipart.
+  const ficha = payload?.__ficha || null;
+  const { __ficha, ...rest } = payload || {};
   const normalizedPayload = {
-    ...payload,
-
+    ...rest,
     // 🔥 CLAVE PARA UUID (no rompe nada existente)
-    uuid_lote: payload?.uuid_lote || null,
+    uuid_lote: rest?.uuid_lote || null,
   };
+
+  if (ficha) {
+    const form = new FormData();
+    form.append("payload", JSON.stringify(normalizedPayload));
+    form.append("ficha", ficha);
+    const { data } = await api.post("/movimientos/con-ficha", form);
+    return data;
+  }
 
   const { data } = await api.post("/movimientos", normalizedPayload);
   return data;
+};
+
+// Adjunta (solo admin) la ficha de propagación a una entrada al vivero con
+// tamaño semillero YA registrada.
+export const adjuntarFichaPropagacion = async (movId, file) => {
+  const form = new FormData();
+  form.append("ficha", file);
+  const { data } = await api.post(`/movimientos/${movId}/ficha-propagacion`, form);
+  return data;
+};
+
+// Abre la ficha de propagación adjunta a un movimiento en una pestaña nueva.
+export const verFichaMovimiento = async (movId) => {
+  const resp = await api.get(`/movimientos/${movId}/ficha`, { responseType: "blob" });
+  const type = resp.data?.type || "application/octet-stream";
+  const url = window.URL.createObjectURL(new Blob([resp.data], { type }));
+  window.open(url, "_blank");
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
 };
 
 // Devolución de material de un pedido ya servido (la empresa externa reintegra

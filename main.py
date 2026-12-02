@@ -85,6 +85,10 @@ def _ensure_schema() -> None:
         "ALTER TABLE pedido_items ADD COLUMN IF NOT EXISTS ficha_nombre VARCHAR(255)",
         "ALTER TABLE pedido_items ADD COLUMN IF NOT EXISTS ficha_tipo VARCHAR(150)",
         "ALTER TABLE pedido_items ADD COLUMN IF NOT EXISTS ficha_datos BYTEA",
+        # Ficha de propagación en entradas al vivero con tamaño semillero.
+        "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_nombre VARCHAR(255)",
+        "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_tipo VARCHAR(150)",
+        "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_datos BYTEA",
     ]
     # IMPORTANTE: cada sentencia en SU PROPIA transacción. Si todas comparten
     # una, un fallo en PostgreSQL aborta la transacción entera y NINGUNA columna
@@ -587,6 +591,11 @@ def _norm_tam(value: Optional[str]) -> str:
     if raw == "m30":
         return "m35"
     return raw
+
+
+def _es_semillero(value: Optional[str]) -> bool:
+    """True si el tamaño/formato es 'semillero' (normalizado)."""
+    return _norm_tam(value) == "semillero"
 
 
 def _norm_txt(value: Optional[str]) -> str:
@@ -3169,12 +3178,15 @@ def get_lotes_disponibles(
 # =============================
 # CREAR MOVIMIENTO
 # =============================
-@app.post("/movimientos", response_model=MovimientoOut)
-def crear_movimiento(
+def _crear_movimiento_impl(
     payload: MovimientoCreate,
-    db: Session = Depends(get_db),
-    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero"])),
+    db: Session,
+    user: Usuario,
+    ficha=None,
 ):
+    """Crea un movimiento. `ficha`, si se pasa, es la tupla
+    (nombre, tipo_mime, bytes) de la ficha de propagación que se adjunta a la
+    fila del movimiento (entradas al vivero con tamaño semillero)."""
     if payload.cantidad <= 0:
         raise HTTPException(status_code=400, detail="La cantidad debe ser mayor que 0")
 
@@ -3185,6 +3197,23 @@ def crear_movimiento(
     origen = _norm_str(payload.origen_tipo)
     destino = _norm_str(payload.destino_tipo)
     tipo = _tipo_movimiento(payload.origen_tipo, payload.destino_tipo)
+
+    # Entradas DIRECTAS al vivero (origen externo → destino Vivero, no asociadas
+    # a un pedido) con plantas en tamaño SEMILLERO: exigen una ficha de
+    # propagación adjunta. Igual que los fitosanitarios en pedidos, sin ficha no
+    # se puede registrar el movimiento. (El servicio de un pedido de reposición
+    # —pedido_id presente— no pasa por esta exigencia.)
+    es_entrada_vivero = origen != "vivero" and destino == "vivero"
+    if (
+        es_entrada_vivero
+        and payload.pedido_id is None
+        and _es_semillero(payload.tamano_destino)
+        and ficha is None
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Las entradas al vivero con plantas en tamaño semillero requieren una ficha de propagación adjunta.",
+        )
 
     pedido = None
     pedido_item = None
@@ -3375,6 +3404,9 @@ def crear_movimiento(
         created_by=user.username,
     )
 
+    if ficha is not None:
+        movimiento.ficha_nombre, movimiento.ficha_tipo, movimiento.ficha_datos = ficha
+
     db.add(movimiento)
     db.flush()
 
@@ -3553,6 +3585,99 @@ def crear_movimiento(
     db.commit()
     db.refresh(movimiento)
     return movimiento
+
+
+@app.post("/movimientos", response_model=MovimientoOut)
+def crear_movimiento(
+    payload: MovimientoCreate,
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero"])),
+):
+    return _crear_movimiento_impl(payload, db, user, ficha=None)
+
+
+@app.post("/movimientos/con-ficha", response_model=MovimientoOut)
+async def crear_movimiento_con_ficha(
+    payload: str = Form(...),
+    ficha: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero"])),
+):
+    """Crea un movimiento adjuntando una ficha de propagación. Lo usa el modal
+    para las entradas al vivero con tamaño semillero (obligatoria)."""
+    try:
+        data = json.loads(payload)
+    except Exception:
+        raise HTTPException(status_code=400, detail="El payload no es un JSON válido.")
+    try:
+        mc = MovimientoCreate(**data)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Datos del movimiento inválidos: {e}")
+
+    contenido = await ficha.read()
+    if not contenido:
+        raise HTTPException(status_code=400, detail="La ficha de propagación está vacía.")
+    if len(contenido) > _FICHA_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="La ficha supera el tamaño máximo permitido (10 MB).")
+
+    return _crear_movimiento_impl(
+        mc, db, user,
+        ficha=((ficha.filename or "ficha_propagacion"), (ficha.content_type or "application/octet-stream"), contenido),
+    )
+
+
+@app.post("/movimientos/{mov_id}/ficha-propagacion", response_model=MovimientoOut)
+async def adjuntar_ficha_propagacion(
+    mov_id: int,
+    ficha: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_roles(["admin"])),
+):
+    """SOLO admin: adjunta la ficha de propagación a una entrada al vivero con
+    tamaño semillero YA registrada (no traslados ni salidas)."""
+    mov = db.query(Movimiento).filter(Movimiento.id == mov_id).first()
+    if not mov:
+        raise HTTPException(status_code=404, detail="Movimiento no encontrado")
+
+    origen = _norm_str(mov.origen_tipo)
+    destino = _norm_str(mov.destino_tipo)
+    es_entrada_vivero = origen != "vivero" and destino == "vivero"
+    if not es_entrada_vivero or not _es_semillero(mov.tamano_destino):
+        raise HTTPException(
+            status_code=400,
+            detail="Solo se puede adjuntar una ficha de propagación a entradas al vivero con tamaño semillero.",
+        )
+
+    contenido = await ficha.read()
+    if not contenido:
+        raise HTTPException(status_code=400, detail="La ficha de propagación está vacía.")
+    if len(contenido) > _FICHA_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="La ficha supera el tamaño máximo permitido (10 MB).")
+
+    mov.ficha_nombre = ficha.filename or "ficha_propagacion"
+    mov.ficha_tipo = ficha.content_type or "application/octet-stream"
+    mov.ficha_datos = contenido
+    db.commit()
+    db.refresh(mov)
+    return mov
+
+
+@app.get("/movimientos/{mov_id}/ficha")
+def descargar_ficha_movimiento(
+    mov_id: int,
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero"])),
+):
+    """Descarga/visualiza la ficha de propagación adjunta a un movimiento."""
+    mov = db.query(Movimiento).filter(Movimiento.id == mov_id).first()
+    if not mov or not mov.ficha_datos:
+        raise HTTPException(status_code=404, detail="Este movimiento no tiene ficha adjunta")
+    nombre = mov.ficha_nombre or f"ficha_{mov.id}"
+    return Response(
+        content=mov.ficha_datos,
+        media_type=(mov.ficha_tipo or "application/octet-stream"),
+        headers={"Content-Disposition": f'inline; filename="{nombre}"'},
+    )
 
 
 # =============================
@@ -3879,6 +4004,7 @@ def listar_movimientos(
                 "prestamo_referencia_id": getattr(mov, "prestamo_referencia_id", None),
                 "devuelto": getattr(mov, "devuelto", False),
                 "fecha_devolucion": getattr(mov, "fecha_devolucion", None),
+                "tiene_ficha": bool(getattr(mov, "ficha_datos", None)),
             }
         )
     return out

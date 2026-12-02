@@ -24,6 +24,8 @@ import {
   getProductos,
   getMovimientos,
   getPedidos,
+  verFichaPedido,
+  verFichaMovimiento,
 } from "../api/api";
 
 const REPORTS = [
@@ -37,6 +39,8 @@ const REPORTS = [
   { key: "abastecimiento", label: "Abastecimiento", desc: "Necesidades de reposición: productos por debajo del stock mínimo y cuánto haría falta reponer." },
   { key: "bajas", label: "Baja vivero", desc: "Productos dados de baja en el vivero (descartes), con fecha, producto y cantidad." },
   { key: "estadisticas", label: "Estadísticas", desc: "Entradas de reposición (compras a proveedores) en un rango de fechas, con su coste asociado, coste mensual y productos más solicitados. Solo administrador." },
+  { key: "tratamientos", label: "Tratamientos", desc: "Pedidos que incluyen un producto fitosanitario con su ficha adjunta. Permite ver la ficha asociada a cada tratamiento." },
+  { key: "propagacion", label: "Fichas de propagación", desc: "Entradas al vivero con plantas en tamaño semillero que tienen ficha de propagación adjunta. Permite ver cada ficha." },
 ];
 
 function fmtCantInv(v) {
@@ -2269,6 +2273,59 @@ export default function Informes() {
     return s;
   }, [pedidos]);
 
+  // ── Informe "Tratamientos": una fila por producto FITOSANITARIO con ficha ──
+  const tratamientosItems = useMemo(() => {
+    const esFito = (c) => {
+      const s = String(c || "").trim().toLowerCase();
+      return s === "fitosanitario" || s === "fitosanitarios";
+    };
+    const rows = [];
+    for (const p of Array.isArray(pedidos) ? pedidos : []) {
+      for (const it of safeArray(p.items)) {
+        if (!esFito(it?.producto_categoria) || !it?.tiene_ficha) continue;
+        rows.push({
+          key: `trat-${p.id}-${it.id}`,
+          itemId: it.id,
+          pedidoId: p.id,
+          fecha: p.created_at,
+          cientifico: it.producto_nombre_cientifico || it.producto_nombre || "",
+          comun: it.producto_nombre_natural || "",
+          cantidad: safeNumber(it.cantidad),
+          tamano: it.tamano || "—",
+          estado: String(p.estado || "RESERVA").toUpperCase(),
+          tratamientoInterno: !!p.tratamiento_interno,
+        });
+      }
+    }
+    rows.sort((a, b) => (b.pedidoId || 0) - (a.pedidoId || 0));
+    return rows;
+  }, [pedidos]);
+
+  // ── Informe "Fichas de propagación": entradas al vivero con semillero y ficha ──
+  const propagacionItems = useMemo(() => {
+    const rows = [];
+    for (const m of Array.isArray(movimientos) ? movimientos : []) {
+      const origen = String(m?.origen_tipo || "").trim().toLowerCase();
+      const destino = String(m?.destino_tipo || "").trim().toLowerCase();
+      const esEntradaVivero = origen !== "vivero" && destino === "vivero";
+      const esSemillero = String(m?.tamano_destino || "").trim().toLowerCase() === "semillero";
+      if (!esEntradaVivero || !esSemillero || !m?.tiene_ficha) continue;
+      rows.push({
+        key: `prop-${m.id}`,
+        movId: m.id,
+        fecha: m.fecha_movimiento,
+        cientifico: m.producto_nombre_cientifico || "",
+        comun: m.producto_nombre_natural || "",
+        cantidad: safeNumber(m.cantidad),
+        origen: m.origen_tipo || "—",
+        zonaDestino: m.zona_destino || "—",
+        createdBy: m.created_by || "—",
+      });
+    }
+    rows.sort((a, b) => (b.movId || 0) - (a.movId || 0));
+    return rows;
+  }, [movimientos]);
+
   // Movimientos REALES de ENTRADA asociados a un pedido de reposición, con coste.
   const estadRowsReales = useMemo(() => {
     const rows = [];
@@ -2489,9 +2546,13 @@ export default function Informes() {
     if (activeReport === "abastecimiento") return abastecimientoItems.length > 0;
     if (activeReport === "bajas") return bajasItems.length > 0;
     if (activeReport === "estadisticas") return estadFiltrado.length > 0;
+    if (activeReport === "tratamientos") return tratamientosItems.length > 0;
+    if (activeReport === "propagacion") return propagacionItems.length > 0;
     return false;
   }, [
     activeReport,
+    tratamientosItems,
+    propagacionItems,
     trazabilidadData,
     distribucionData,
     stockFilteredItems,
@@ -4361,6 +4422,106 @@ Productos con fecha de caducidad
                         <td style={tdStyle()}></td>
                         <td style={{ ...tdStyle(), textAlign: "right", fontWeight: 900, color: "#0e7490" }}>{fmtEuro(estadTotalCoste)}</td>
                       </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeReport === "tratamientos" && (
+          <>
+            {tratamientosItems.length === 0 ? (
+              <EmptyState text="No hay pedidos con productos fitosanitarios y ficha adjunta." />
+            ) : (
+              <div style={{ ...cardStyle(), marginTop: 20, padding: 18 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, color: "#0f172a", marginBottom: 10 }}>
+                  Tratamientos fitosanitarios con ficha ({tratamientosItems.length})
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr>
+                        <th style={thStyle()}>Pedido</th>
+                        <th style={thStyle()}>Fecha</th>
+                        <th style={thStyle()}>Producto</th>
+                        <th style={thStyle()}>Cantidad</th>
+                        <th style={thStyle()}>Destino</th>
+                        <th style={thStyle()}>Estado</th>
+                        <th style={thStyle()}>Ficha</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tratamientosItems.map((r) => (
+                        <tr key={r.key}>
+                          <td style={{ ...tdStyle(), fontWeight: 900 }}>#{r.pedidoId}</td>
+                          <td style={tdStyle()}>{fmtFecha(r.fecha)}</td>
+                          <td style={tdStyle()}>{nombreCientificoComun(r.cientifico, r.comun)}</td>
+                          <td style={tdStyle()}>{fmtNum(r.cantidad)}</td>
+                          <td style={tdStyle()}>{r.tratamientoInterno ? "Vivero (tratamiento interno)" : "Salida externa"}</td>
+                          <td style={tdStyle()}>{r.estado}</td>
+                          <td style={tdStyle()}>
+                            <button
+                              type="button"
+                              onClick={() => verFichaPedido(r.itemId)}
+                              style={{ border: "1px solid #16A34A", background: "#DCFCE7", color: "#166534", borderRadius: 10, padding: "6px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
+                            >
+                              📎 Ver ficha
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeReport === "propagacion" && (
+          <>
+            {propagacionItems.length === 0 ? (
+              <EmptyState text="No hay entradas al vivero con semillero que tengan ficha de propagación adjunta." />
+            ) : (
+              <div style={{ ...cardStyle(), marginTop: 20, padding: 18 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, color: "#0f172a", marginBottom: 10 }}>
+                  Fichas de propagación ({propagacionItems.length})
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr>
+                        <th style={thStyle()}>Fecha</th>
+                        <th style={thStyle()}>Producto</th>
+                        <th style={thStyle()}>Cantidad</th>
+                        <th style={thStyle()}>Procedencia</th>
+                        <th style={thStyle()}>Zona destino</th>
+                        <th style={thStyle()}>Registrado por</th>
+                        <th style={thStyle()}>Ficha</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {propagacionItems.map((r) => (
+                        <tr key={r.key}>
+                          <td style={tdStyle()}>{fmtFecha(r.fecha)}</td>
+                          <td style={tdStyle()}>{nombreCientificoComun(r.cientifico, r.comun)}</td>
+                          <td style={tdStyle()}>{fmtNum(r.cantidad)}</td>
+                          <td style={tdStyle()}>{r.origen}</td>
+                          <td style={tdStyle()}>{getZonaLabel(r.zonaDestino)}</td>
+                          <td style={tdStyle()}>{r.createdBy}</td>
+                          <td style={tdStyle()}>
+                            <button
+                              type="button"
+                              onClick={() => verFichaMovimiento(r.movId)}
+                              style={{ border: "1px solid #16A34A", background: "#DCFCE7", color: "#166534", borderRadius: 10, padding: "6px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
+                            >
+                              📎 Ver ficha
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

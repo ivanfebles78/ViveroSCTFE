@@ -4,6 +4,8 @@ import {
   getProductos,
   getPedidos,
   createMovimiento,
+  adjuntarFichaPropagacion,
+  verFichaMovimiento,
   solicitarModificacionPedido,
   cancelarModificacionPedido,
   getMe,
@@ -890,6 +892,8 @@ function MovimientoModal({
   const [productoSearch, setProductoSearch] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("");
   const [filtroSubcategoria, setFiltroSubcategoria] = useState("");
+  // Ficha de propagación de la línea actual (entradas al vivero con semillero).
+  const [fichaPropagacion, setFichaPropagacion] = useState(null);
 
   useEffect(() => {
     if (!open) {
@@ -906,6 +910,7 @@ function MovimientoModal({
       setProductoSearch("");
       setFiltroCategoria("");
       setFiltroSubcategoria("");
+      setFichaPropagacion(null);
     }
   }, [open]);
 
@@ -1111,6 +1116,19 @@ function MovimientoModal({
   }, [form.origen_tipo, form.tamano_origen, availableOriginSizes]);
 
   const esDevolucion = useMemo(() => form.tipo_elegido === "devolucion", [form.tipo_elegido]);
+  // Entrada al vivero (destino Vivero) con tamaño SEMILLERO: exige adjuntar una
+  // ficha de propagación antes de poder continuar/guardar (igual que la ficha
+  // de los fitosanitarios en pedidos).
+  const esEntradaSemillero = useMemo(
+    () =>
+      form.tipo_elegido === "entrada" &&
+      !selectedPedido &&
+      form.destino_tipo === "Vivero" &&
+      String(form.tamano_destino || "").trim().toLowerCase() === "semillero",
+    [form.tipo_elegido, selectedPedido, form.destino_tipo, form.tamano_destino]
+  );
+  // La línea actual de entrada+semillero aún no tiene ficha adjunta.
+  const faltaFichaPropagacion = esEntradaSemillero && !fichaPropagacion;
   // Para las SALIDAS, el paso 2 muestra todas las zonas (con su tamaño) que
   // tienen stock del producto y se indica cuánto sacar de cada una.
   // ¿Elegimos el ORIGEN por zona+tamaño en el paso 2? Aplica a salidas y a
@@ -1358,7 +1376,16 @@ function MovimientoModal({
     const result = buildCurrentPayloads();
     setErrors(result.errors);
     if (!result.ok) return;
-    setBatchPayloads((prev) => [...prev, ...result.payloads]);
+    // Entrada con semillero: no se puede añadir al lote sin su ficha de propagación.
+    if (esEntradaSemillero && !fichaPropagacion) {
+      setErrors(["Adjunta la ficha de propagación antes de añadir esta línea de semillero al lote."]);
+      return;
+    }
+    const conFicha = esEntradaSemillero
+      ? result.payloads.map((p) => ({ ...p, __ficha: fichaPropagacion }))
+      : result.payloads;
+    setBatchPayloads((prev) => [...prev, ...conFicha]);
+    setFichaPropagacion(null);
     setForm((prev) => ({ ...prev, pedido_item_id: "", producto_id: "", cantidad: "", tamano_origen: "", tamano_destino: prev.destino_tipo === "Vivero" ? "" : prev.tamano_destino, zona_origen: "", zona_destino: prev.destino_tipo === "Vivero" ? "" : prev.zona_destino, fecha_disponibilidad: "" }));
     setDistribucion({}); setSelectedPedidoLineKey(""); setProductoSearch("");
   };
@@ -1476,7 +1503,15 @@ function MovimientoModal({
       const result = buildCurrentPayloads();
       setErrors(result.errors);
       if (!result.ok) return;
-      allPayloads = [...allPayloads, ...result.payloads];
+      // Entrada con semillero: la línea actual debe llevar su ficha de propagación.
+      if (esEntradaSemillero && !fichaPropagacion) {
+        setErrors(["Adjunta la ficha de propagación de la entrada en semillero antes de guardar."]);
+        return;
+      }
+      const curPayloads = esEntradaSemillero
+        ? result.payloads.map((p) => ({ ...p, __ficha: fichaPropagacion }))
+        : result.payloads;
+      allPayloads = [...allPayloads, ...curPayloads];
     } else { setErrors([]); }
     // La fecha/hora personalizada, las observaciones y —en salidas directas— la
     // dirección de destino se eligen en el paso 3, pero las líneas del lote se
@@ -2031,6 +2066,26 @@ function MovimientoModal({
                   </div>
                 )}
 
+                {/* Ficha de propagación (entrada al vivero con semillero) */}
+                {esEntradaSemillero && (
+                  <div style={{ padding: 14, borderRadius: 12, background: "rgba(16,185,129,0.06)", border: `1px solid ${fichaPropagacion ? "#16A34A" : "rgba(16,185,129,0.30)"}` }}>
+                    <div style={{ fontWeight: 900, color: "#065f46", fontSize: 14, marginBottom: 4 }}>🌱 Ficha de propagación (obligatoria)</div>
+                    <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, marginBottom: 10 }}>
+                      Esta entrada incluye plantas en tamaño <b>semillero</b>. Adjunta la ficha de propagación para poder continuar.
+                    </div>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 13, border: fichaPropagacion ? "1px solid #16A34A" : "1px dashed #94A3B8", background: fichaPropagacion ? "#DCFCE7" : "#fff", color: fichaPropagacion ? "#166534" : "#475569" }}>
+                      {fichaPropagacion ? `📎 ${fichaPropagacion.name}` : "📎 Adjuntar ficha (obligatoria)"}
+                      <input type="file" style={{ display: "none" }} onChange={(e) => {
+                        const f = e.target.files && e.target.files[0];
+                        if (f) setFichaPropagacion(f);
+                      }} />
+                    </label>
+                    {fichaPropagacion && (
+                      <button type="button" onClick={() => setFichaPropagacion(null)} style={{ marginLeft: 10, background: "transparent", border: "none", color: "#991b1b", cursor: "pointer", fontWeight: 900, fontSize: 13 }}>Quitar</button>
+                    )}
+                  </div>
+                )}
+
                 {/* Lote actual */}
                 {batchPayloads.length > 0 && (
                   <div style={{ padding: 12, borderRadius: 12, background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.18)" }}>
@@ -2270,13 +2325,14 @@ function MovimientoModal({
                   if (step === 2 && !salidaPorZonas && formatoConfig.showCantidad !== false && (!form.cantidad || Number(form.cantidad) <= 0)) { setErrors(["La cantidad debe ser mayor que 0."]); return; }
                   if (step === 2 && !salidaPorZonas && !formatoFijo && !form[formatoField]) { setErrors([`Selecciona el ${formatoConfig.kind === "tamano" ? "tamaño" : "formato"} antes de continuar.`]); return; }
                   if (step === 2 && esDevolucionTipo && form.producto_id && !form.zona_destino) { setErrors(["Selecciona la zona destino de la devolución."]); return; }
+                  if (step === 2 && esEntradaSemillero && !fichaPropagacion) { setErrors(["Adjunta la ficha de propagación de la entrada en semillero antes de continuar."]); return; }
                   setErrors([]); setStep((s) => s + 1);
-                }} style={{ padding: "9px 22px", borderRadius: 10, border: "none", background: `linear-gradient(90deg, ${accent} 0%, #06b6d4 100%)`, color: "#fff", fontWeight: 900, cursor: "pointer", opacity: (step === 1 && !form.tipo_elegido) ? 0.55 : 1 }}>
+                }} disabled={step === 2 && faltaFichaPropagacion} style={{ padding: "9px 22px", borderRadius: 10, border: "none", background: `linear-gradient(90deg, ${accent} 0%, #06b6d4 100%)`, color: "#fff", fontWeight: 900, cursor: (step === 2 && faltaFichaPropagacion) ? "not-allowed" : "pointer", opacity: ((step === 1 && !form.tipo_elegido) || (step === 2 && faltaFichaPropagacion)) ? 0.55 : 1 }}>
                   Siguiente →
                 </button>
               )}
               {step === 3 && (
-                <button onClick={submit} disabled={saving} style={{ padding: "10px 26px", borderRadius: 10, border: "none", background: saving ? "#94a3b8" : `linear-gradient(90deg, #10b981 0%, #06b6d4 100%)`, color: "#fff", fontWeight: 900, cursor: saving ? "not-allowed" : "pointer", minWidth: 180 }}>
+                <button onClick={submit} disabled={saving || faltaFichaPropagacion} title={faltaFichaPropagacion ? "Adjunta la ficha de propagación de la entrada en semillero." : undefined} style={{ padding: "10px 26px", borderRadius: 10, border: "none", background: (saving || faltaFichaPropagacion) ? "#94a3b8" : `linear-gradient(90deg, #10b981 0%, #06b6d4 100%)`, color: "#fff", fontWeight: 900, cursor: (saving || faltaFichaPropagacion) ? "not-allowed" : "pointer", minWidth: 180 }}>
                   {saving ? "Guardando..." : "✓ Confirmar movimiento"}
                 </button>
               )}
@@ -3246,6 +3302,7 @@ export default function Movimientos() {
   const [productos, setProductos] = useState([]);
   const [pedidos, setPedidos] = useState([]);
   const [esObservador, setEsObservador] = useState(false); // rol de solo lectura
+  const [esAdmin, setEsAdmin] = useState(false); // solo admin adjunta ficha de propagación a posteriori
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -3348,7 +3405,11 @@ export default function Movimientos() {
     // Rol del usuario: el observador es de solo lectura (se le ocultan las
     // acciones de registrar movimientos / servir pedidos).
     getMe()
-      .then((u) => setEsObservador(String(u?.rol || u?.role || "").trim().toLowerCase() === "observador"))
+      .then((u) => {
+        const rol = String(u?.rol || u?.role || "").trim().toLowerCase();
+        setEsObservador(rol === "observador");
+        setEsAdmin(rol === "admin");
+      })
       .catch(() => {});
 
     return () => {
@@ -3490,6 +3551,22 @@ export default function Movimientos() {
           "success"
         );
       }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Admin: adjunta la ficha de propagación a una entrada con semillero ya
+  // registrada (desde la lista de movimientos).
+  const handleAdjuntarFichaMov = async (movId, file) => {
+    if (!file) return;
+    setSaving(true);
+    try {
+      await adjuntarFichaPropagacion(movId, file);
+      await load();
+      showTimedMessage("Ficha de propagación adjuntada correctamente.", "success");
+    } catch (e) {
+      showTimedMessage(e?.response?.data?.detail || "No se pudo adjuntar la ficha.", "error");
     } finally {
       setSaving(false);
     }
@@ -3993,23 +4070,57 @@ export default function Movimientos() {
                           whiteSpace: "nowrap",
                         }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setDetalleMovimiento(m)}
-                          title="Ver todos los detalles del movimiento"
-                          style={{
-                            border: "1px solid rgba(15,23,42,0.10)",
-                            background: "#0f5132",
-                            color: "#ffffff",
-                            borderRadius: 10,
-                            padding: "6px 10px",
-                            fontSize: 12,
-                            fontWeight: 800,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Ver
-                        </button>
+                        {(() => {
+                          const esEntradaViveroRow =
+                            String(m.origen_tipo || "").trim().toLowerCase() !== "vivero" &&
+                            String(m.destino_tipo || "").trim().toLowerCase() === "vivero";
+                          const esSemilleroRow = String(m.tamano_destino || "").trim().toLowerCase() === "semillero";
+                          const aplicaFichaProp = esEntradaViveroRow && esSemilleroRow;
+                          return (
+                            <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                              {aplicaFichaProp && m.tiene_ficha && (
+                                <button
+                                  type="button"
+                                  onClick={() => verFichaMovimiento(m.id)}
+                                  title="Ver la ficha de propagación adjunta"
+                                  style={{ border: "1px solid #16A34A", background: "#DCFCE7", color: "#166534", borderRadius: 10, padding: "6px 10px", fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
+                                >
+                                  📎 Ficha
+                                </button>
+                              )}
+                              {aplicaFichaProp && !m.tiene_ficha && esAdmin && (
+                                <label
+                                  title="Adjuntar ficha de propagación (solo admin)"
+                                  style={{ border: "1px dashed #94A3B8", background: "#fff", color: "#475569", borderRadius: 10, padding: "6px 10px", fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
+                                >
+                                  📎 Ficha
+                                  <input type="file" style={{ display: "none" }} onChange={(e) => {
+                                    const f = e.target.files && e.target.files[0];
+                                    e.target.value = "";
+                                    handleAdjuntarFichaMov(m.id, f);
+                                  }} />
+                                </label>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setDetalleMovimiento(m)}
+                                title="Ver todos los detalles del movimiento"
+                                style={{
+                                  border: "1px solid rgba(15,23,42,0.10)",
+                                  background: "#0f5132",
+                                  color: "#ffffff",
+                                  borderRadius: 10,
+                                  padding: "6px 10px",
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Ver
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </td>
                     </tr>
                   );

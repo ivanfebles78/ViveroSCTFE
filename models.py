@@ -332,6 +332,13 @@ class Movimiento(Base):
     fecha_disponibilidad = Column(Date, nullable=True)
     created_by = Column(String(50), nullable=True)
 
+    # Ficha de propagación (obligatoria en entradas al vivero con tamaño
+    # semillero). Se guarda el fichero en la propia fila, igual que la ficha de
+    # tratamiento fitosanitario en PedidoItem.
+    ficha_nombre = Column(String(255), nullable=True)
+    ficha_tipo = Column(String(150), nullable=True)
+    ficha_datos = Column(LargeBinary, nullable=True)
+
     producto = relationship("Producto")
     detalles = relationship("MovimientoLoteDetalle", back_populates="movimiento")
 
