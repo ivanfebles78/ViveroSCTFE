@@ -3206,6 +3206,24 @@ export default function Pedidos() {
     return role === "empresa_externa" && estado === "RESERVA" && soyYo;
   };
 
+  // Editar (sin cancelar): además de lo que permite puedeEditarCancelar (pedidos
+  // en RESERVA), el admin —y SOLO el admin— puede editar directamente un pedido
+  // ya APROBADO. Tras guardar, el pedido se mantiene APROBADO.
+  const puedeEditar = (p) =>
+    puedeEditarCancelar(p) ||
+    (isAdmin && estadoNormalizado(p?.estado) === "APROBADO");
+
+  // Edición de un pedido ya aprobado: pedimos confirmación para evitar cambios
+  // accidentales sobre algo que ya estaba aprobado y con stock reservado.
+  const startEditPedido = (p) => {
+    if (estadoNormalizado(p?.estado) === "APROBADO") {
+      if (!window.confirm("Este pedido YA está aprobado. Si lo editas, seguirá aprobado con las nuevas líneas y cantidades. ¿Continuar?")) {
+        return;
+      }
+    }
+    startEdit(p);
+  };
+
   const onCancelar = async (p) => {
     try {
       await cancelarPedido(p.id);
@@ -3563,6 +3581,7 @@ export default function Pedidos() {
                   const estado = p.estado || "RESERVA";
                   const estadoEfectivo = p.estado_efectivo || estado;
                   const canEditCancel = puedeEditarCancelar(p);
+                  const canEdit = puedeEditar(p);
                   const expanded = !!expandedRows[p.id];
 
                   return (
@@ -3740,14 +3759,14 @@ export default function Pedidos() {
                         }}
                       >
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                          {canEditCancel && editingId !== p.id ? (
+                          {canEdit && editingId !== p.id ? (
                             <>
                               {!isReadOnly && (
-                                <button onClick={() => startEdit(p)} style={actionBtn(true)}>
+                                <button onClick={() => startEditPedido(p)} style={actionBtn(true)}>
                                   Editar
                                 </button>
                               )}
-                              {!isReadOnly && (
+                              {!isReadOnly && canEditCancel && (
                                 <button onClick={() => onCancelar(p)} style={dangerBtn(true)}>
                                   Cancelar
                                 </button>
@@ -3765,7 +3784,7 @@ export default function Pedidos() {
                             </button>
                           ) : null}
 
-                          {canEditCancel && editingId === p.id ? (
+                          {canEdit && editingId === p.id ? (
                             <>
                               <button onClick={() => onGuardarEdicion(p.id)} style={primaryBtn(false)}>
                                 Guardar

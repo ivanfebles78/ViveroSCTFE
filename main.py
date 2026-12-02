@@ -2366,9 +2366,19 @@ def update_pedido(
 
     _asegurar_no_caducado(pedido, db)
 
+    es_admin = (current_user.rol or "").strip().lower() == "admin"
     estado_normalizado = (pedido.estado or "").upper()
-    if estado_normalizado != "RESERVA":
-        raise HTTPException(status_code=400, detail="Solo se pueden editar pedidos en estado RESERVA")
+    # Por defecto solo se editan pedidos en RESERVA. El admin (y SOLO el admin)
+    # puede además editar directamente un pedido ya APROBADO, sin pasar por el
+    # ciclo de solicitud+decisión de modificaciones; el pedido se mantiene
+    # APROBADO tras la edición.
+    editar_aprobado = estado_normalizado == "APROBADO" and es_admin
+    if estado_normalizado != "RESERVA" and not editar_aprobado:
+        if estado_normalizado == "APROBADO":
+            raise HTTPException(status_code=403, detail="Solo un administrador puede editar un pedido ya aprobado.")
+        raise HTTPException(status_code=400, detail="Solo se pueden editar pedidos en estado RESERVA (o aprobados, si eres administrador).")
+    if editar_aprobado and _modificacion_pendiente(pedido) is not None:
+        raise HTTPException(status_code=400, detail="Este pedido tiene una modificación pendiente de decidir.")
 
     if not payload.items or len(payload.items) == 0:
         raise HTTPException(status_code=400, detail="Debes añadir al menos una línea al pedido")
@@ -2437,6 +2447,11 @@ def update_pedido(
 
     db.flush()
 
+    # Al editar un pedido APROBADO (solo admin) las nuevas líneas conservan el
+    # estado APROBADO para que el pedido siga aprobado y servible; en RESERVA
+    # las líneas nacen como RESERVA (comportamiento de siempre).
+    nuevo_estado_item = "APROBADO" if editar_aprobado else "RESERVA"
+
     for item in payload.items:
         if tipo_pedido == "salida":
             it_distrito = item.distrito_destino or payload.distrito_destino or None
@@ -2451,6 +2466,7 @@ def update_pedido(
                 tamano=item.tamano,
                 cantidad=item.cantidad,
                 cantidad_servida=0,
+                estado_item=nuevo_estado_item,
                 distrito_destino=it_distrito,
                 barrio_destino=it_barrio,
                 direccion_destino=it_direccion,
