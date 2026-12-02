@@ -3631,10 +3631,10 @@ async def adjuntar_ficha_propagacion(
     mov_id: int,
     ficha: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: Usuario = Depends(require_roles(["admin"])),
+    user: Usuario = Depends(require_roles(["admin", "tecnico"])),
 ):
-    """SOLO admin: adjunta la ficha de propagación a una entrada al vivero con
-    tamaño semillero YA registrada (no traslados ni salidas)."""
+    """admin y técnico: adjuntan la ficha de propagación a una entrada al vivero
+    con tamaño semillero YA registrada (no traslados ni salidas)."""
     mov = db.query(Movimiento).filter(Movimiento.id == mov_id).first()
     if not mov:
         raise HTTPException(status_code=404, detail="Movimiento no encontrado")

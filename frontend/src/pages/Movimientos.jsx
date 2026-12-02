@@ -3354,7 +3354,7 @@ export default function Movimientos() {
   const [productos, setProductos] = useState([]);
   const [pedidos, setPedidos] = useState([]);
   const [esObservador, setEsObservador] = useState(false); // rol de solo lectura
-  const [esAdmin, setEsAdmin] = useState(false); // solo admin adjunta ficha de propagación a posteriori
+  const [puedeFichaProp, setPuedeFichaProp] = useState(false); // admin y técnico adjuntan ficha de propagación a posteriori
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -3416,6 +3416,7 @@ export default function Movimientos() {
   const [filtroUuid, setFiltroUuid] = useState("");
   const [filtroOrigen, setFiltroOrigen] = useState("");
   const [filtroDestino, setFiltroDestino] = useState("");        // solicitante (destino_tipo)
+  const [filtroUsuario, setFiltroUsuario] = useState("");        // usuario que registró el movimiento (created_by)
   const [filtroDestinoTexto, setFiltroDestinoTexto] = useState(""); // destino: distrito/barrio/dirección
   const [filtroFecha, setFiltroFecha] = useState("");
   const [filtroPedido, setFiltroPedido] = useState("");
@@ -3446,6 +3447,7 @@ export default function Movimientos() {
     setFiltroUuid("");
     setFiltroOrigen("");
     setFiltroDestino("");
+    setFiltroUsuario("");
     setFiltroDestinoTexto("");
     setFiltroFecha("");
     setFiltroPedido("");
@@ -3460,7 +3462,7 @@ export default function Movimientos() {
       .then((u) => {
         const rol = String(u?.rol || u?.role || "").trim().toLowerCase();
         setEsObservador(rol === "observador");
-        setEsAdmin(rol === "admin");
+        setPuedeFichaProp(rol === "admin" || rol === "tecnico");
       })
       .catch(() => {});
 
@@ -3521,6 +3523,18 @@ export default function Movimientos() {
     );
   }, [pedidos]);
 
+  // Usuarios que han registrado algún movimiento (para el desplegable de filtro).
+  const usuariosDisponibles = useMemo(() => {
+    const set = new Set();
+    for (const m of movimientos) {
+      const u = String(m?.created_by || "").trim();
+      if (u) set.add(u);
+    }
+    return [...set].sort((a, b) =>
+      formatUsername(a).localeCompare(formatUsername(b), "es", { sensitivity: "base" })
+    );
+  }, [movimientos]);
+
   const movimientosFiltrados = useMemo(() => {
     return movimientos.filter((m) => {
       const productoTxt = filtroProducto.trim().toLowerCase();
@@ -3541,6 +3555,7 @@ export default function Movimientos() {
       const uuidMatch = !uuidTxt || String(m?.uuid_lote || "").toLowerCase().includes(uuidTxt);
       const origenMatch = !filtroOrigen || origenReal === String(filtroOrigen).toLowerCase();
       const destinoMatch = !filtroDestino || destinoReal === String(filtroDestino).toLowerCase();
+      const usuarioMatch = !filtroUsuario || String(m?.created_by || "") === filtroUsuario;
       const fechaMatch = !filtroFecha || dateInputValue(m?.fecha_movimiento) === filtroFecha;
       const pedidoTxt = filtroPedido.trim();
       const pedidoMatch = !pedidoTxt || String(m?.pedido_id ?? "").includes(pedidoTxt);
@@ -3555,14 +3570,14 @@ export default function Movimientos() {
         !filtroPrestamo ||
         (filtroPrestamo === "si" ? !!m?.es_prestamo : !m?.es_prestamo);
 
-      return productoMatch && tipoMatch && zonaMatch && uuidMatch && origenMatch && destinoMatch && destinoTextoMatch && fechaMatch && pedidoMatch && prestamoMatch;
+      return productoMatch && tipoMatch && zonaMatch && uuidMatch && origenMatch && destinoMatch && usuarioMatch && destinoTextoMatch && fechaMatch && pedidoMatch && prestamoMatch;
     });
-  }, [movimientos, filtroProducto, filtroTipo, filtroZona, filtroUuid, filtroOrigen, filtroDestino, filtroDestinoTexto, filtroFecha, filtroPedido, filtroPrestamo]);
+  }, [movimientos, filtroProducto, filtroTipo, filtroZona, filtroUuid, filtroOrigen, filtroDestino, filtroUsuario, filtroDestinoTexto, filtroFecha, filtroPedido, filtroPrestamo]);
 
   // Al cambiar los filtros (o recargar), volvemos a mostrar solo la primera página.
   useEffect(() => {
     setVisibleCount(MOVS_PAGE);
-  }, [filtroProducto, filtroTipo, filtroZona, filtroUuid, filtroOrigen, filtroDestino, filtroDestinoTexto, filtroFecha, filtroPedido, filtroPrestamo, movimientos]);
+  }, [filtroProducto, filtroTipo, filtroZona, filtroUuid, filtroOrigen, filtroDestino, filtroUsuario, filtroDestinoTexto, filtroFecha, filtroPedido, filtroPrestamo, movimientos]);
 
   const movimientosVisibles = useMemo(
     () => movimientosFiltrados.slice(0, visibleCount),
@@ -3801,6 +3816,22 @@ export default function Movimientos() {
               {[...new Set(["Vivero", ...DESTINOS_SALIDA_VIVERO])].map((destino) => (
                 <option key={destino} value={destino}>
                   {destino}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b", marginBottom: 6 }}>Usuario</div>
+            <select
+              value={filtroUsuario}
+              onChange={(e) => setFiltroUsuario(e.target.value)}
+              style={inputStyle()}
+            >
+              <option value="">Todos</option>
+              {usuariosDisponibles.map((u) => (
+                <option key={u} value={u}>
+                  {formatUsername(u) || u}
                 </option>
               ))}
             </select>
@@ -4172,7 +4203,7 @@ export default function Movimientos() {
 
       <MovimientoDetalleModal
         movimiento={detalleMovimiento}
-        esAdmin={esAdmin}
+        puedeFichaProp={puedeFichaProp}
         onClose={() => setDetalleMovimiento(null)}
         onFichaAdjuntada={async () => {
           await load();
@@ -4186,7 +4217,7 @@ export default function Movimientos() {
 // =========================================================================
 // MOVIMIENTO DETALLE MODAL
 // =========================================================================
-function MovimientoDetalleModal({ movimiento, onClose, esAdmin = false, onFichaAdjuntada }) {
+function MovimientoDetalleModal({ movimiento, onClose, puedeFichaProp = false, onFichaAdjuntada }) {
   const [subiendoFicha, setSubiendoFicha] = useState(false);
   const [errorFicha, setErrorFicha] = useState("");
   if (!movimiento) return null;
@@ -4348,7 +4379,7 @@ function MovimientoDetalleModal({ movimiento, onClose, esAdmin = false, onFichaA
                   >
                     📎 Ver ficha
                   </button>
-                  {esAdmin && (
+                  {puedeFichaProp && (
                     <label style={{ border: "1px dashed #94A3B8", background: "#fff", color: "#475569", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 800, cursor: subiendoFicha ? "wait" : "pointer" }}>
                       {subiendoFicha ? "Subiendo…" : "Reemplazar ficha"}
                       <input type="file" disabled={subiendoFicha} style={{ display: "none" }} onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; subirFicha(f); }} />
@@ -4356,10 +4387,10 @@ function MovimientoDetalleModal({ movimiento, onClose, esAdmin = false, onFichaA
                   )}
                 </div>
               </>
-            ) : esAdmin ? (
+            ) : puedeFichaProp ? (
               <>
                 <div style={{ fontSize: 13, color: "#475569", fontWeight: 700, marginBottom: 10 }}>
-                  Esta entrada de semillero no tiene ficha. Como administrador, puedes adjuntarla ahora.
+                  Esta entrada de semillero no tiene ficha. Puedes adjuntarla ahora.
                 </div>
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px dashed #94A3B8", background: "#fff", color: "#475569", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 800, cursor: subiendoFicha ? "wait" : "pointer" }}>
                   {subiendoFicha ? "Subiendo…" : "📎 Adjuntar ficha de propagación"}
@@ -4368,7 +4399,7 @@ function MovimientoDetalleModal({ movimiento, onClose, esAdmin = false, onFichaA
               </>
             ) : (
               <div style={{ fontSize: 13, color: "#475569", fontWeight: 700 }}>
-                Esta entrada de semillero aún no tiene ficha de propagación. Solo un administrador puede adjuntarla.
+                Esta entrada de semillero aún no tiene ficha de propagación. Solo un administrador o técnico puede adjuntarla.
               </div>
             )}
             {errorFicha && (

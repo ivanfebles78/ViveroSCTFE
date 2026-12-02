@@ -1586,12 +1586,13 @@ export default function Informes() {
   // Informes permitidos por rol (null = todos):
   //   - empresa externa → solo "Movimientos externos".
   //   - técnico → "Distribución", "Inventario vivero", "Existencias",
-  //     "Movimientos externos" y "Préstamos".
+  //     "Movimientos externos", "Préstamos", "Tratamientos" y
+  //     "Fichas de propagación".
   //   - gestor_vivero / admin / manager → todos (null).
   const allowedReportKeys = isEmpresaExterna
     ? ["externos"]
     : isTecnico
-    ? ["distribucion", "inventario", "stock", "externos", "prestamos"]
+    ? ["distribucion", "inventario", "stock", "externos", "prestamos", "tratamientos", "propagacion"]
     : null;
 
   // Pestañas visibles según el rol. "estadisticas" es SOLO para administrador,
