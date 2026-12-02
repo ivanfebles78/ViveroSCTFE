@@ -2257,11 +2257,12 @@ function PedidoDetalleCellOld({
               <input
                 type="number"
                 min={0}
+                step="any"
                 value={cantidad}
                 onChange={(e) =>
                   setEditQty((prev) => ({
                     ...prev,
-                    [key]: Number(e.target.value),
+                    [key]: e.target.value === "" ? "" : Number(e.target.value),
                   }))
                 }
                 style={{
