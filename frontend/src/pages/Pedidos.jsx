@@ -2023,15 +2023,51 @@ function PedidoDetalleCellOld({
   setEditSearch,
   productosDisponiblesParaEdicion,
 }) {
+  // Destinos ORIGINALES del pedido (aunque se vacíen durante la edición), para
+  // el selector al añadir productos nuevos.
+  const destinosOriginales = useMemo(() => {
+    const seen = new Map();
+    for (const it of safeArray(pedido.items)) {
+      const distrito = it.distrito_destino || pedido.distrito_destino || "";
+      const barrio = it.barrio_destino || pedido.barrio_destino || "";
+      const direccion = it.direccion_destino || pedido.direccion_destino || "";
+      const label = [distrito, barrio, direccion].filter(Boolean).join(" · ");
+      if (label && !seen.has(label)) seen.set(label, { distrito, barrio, direccion, label });
+    }
+    return [...seen.values()];
+  }, [pedido]);
+
+  // Selector del destino para los productos que se AÑADAN en edición: índice de
+  // destinosOriginales, o "new" para crear uno nuevo.
+  const [addDestinoSel, setAddDestinoSel] = useState(destinosOriginales.length ? "0" : "new");
+  const [nuevoDestino, setNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "" });
+
+  const resolveAddDestino = () => {
+    if (addDestinoSel === "new") {
+      return {
+        distrito: nuevoDestino.distrito || "",
+        barrio: nuevoDestino.barrio || "",
+        direccion: String(nuevoDestino.direccion || "").trim(),
+      };
+    }
+    const d = destinosOriginales[Number(addDestinoSel)] || destinosOriginales[0] || null;
+    return d ? { distrito: d.distrito, barrio: d.barrio, direccion: d.direccion } : { distrito: "", barrio: "", direccion: "" };
+  };
+
+  const sameDestino = (l, d) =>
+    (l.distrito || "") === (d.distrito || "") &&
+    (l.barrio || "") === (d.barrio || "") &&
+    (l.direccion || "") === (d.direccion || "");
+
   const items = editingId === pedido.id
-    ? Object.entries(editQty).map(([key, cantidad]) => {
-        const parsed = parseLineKey(key);
-        return {
-          producto_id: parsed.producto_id,
-          tamano: parsed.tamano,
-          cantidad: Number(cantidad),
-        };
-      })
+    ? Object.values(editQty).map((l) => ({
+        producto_id: l.producto_id,
+        tamano: l.tamano,
+        cantidad: Number(l.cantidad),
+        distrito_destino: l.distrito,
+        barrio_destino: l.barrio,
+        direccion_destino: l.direccion,
+      }))
     : safeArray(pedido.items);
 
   // Annotate per-item status whenever the items don't all share the same
@@ -2233,58 +2269,151 @@ function PedidoDetalleCellOld({
     );
   }
 
+  // Líneas en edición agrupadas por destino (cada línea conserva el suyo).
+  const editGroups = (() => {
+    const g = [];
+    const idx = new Map();
+    for (const [uid, l] of Object.entries(editQty)) {
+      const label = [l.distrito, l.barrio, l.direccion].filter(Boolean).join(" · ") || "Sin destino";
+      if (!idx.has(label)) { idx.set(label, g.length); g.push({ label, lines: [] }); }
+      g[idx.get(label)].lines.push([uid, l]);
+    }
+    return g;
+  })();
+  const variosDestEdit = editGroups.length > 1 || destinosOriginales.length > 1;
+
+  // Destino resuelto para los productos que se añaden ahora, y si falta completarlo.
+  const addDestino = resolveAddDestino();
+  const addDestinoIncompleto =
+    addDestinoSel === "new" && (!addDestino.distrito || !addDestino.barrio || !addDestino.direccion);
+  const barriosNuevoDestino = DISTRITO_BARRIOS[nuevoDestino.distrito] || [];
+
+  const removeLinea = (uid) =>
+    setEditQty((prev) => {
+      const next = { ...prev };
+      delete next[uid];
+      return next;
+    });
+
   return (
     <>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {Object.entries(editQty).map(([key, cantidad]) => {
-          const parsed = parseLineKey(key);
-          return (
-            <div
-              key={`${pedido.id}-${key}`}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 90px 90px",
-                gap: 10,
-                alignItems: "center",
-              }}
-            >
-              <div style={{ fontWeight: 800, color: "#0f172a" }}>
-                {mapProdName.get(parsed.producto_id) || `ID ${parsed.producto_id}`}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {editGroups.map((grupo) => (
+          <div key={grupo.label} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {variosDestEdit && (
+              <div style={{ fontSize: 11, fontWeight: 900, color: "#1e3a8a", textTransform: "uppercase", letterSpacing: 0.3 }}>
+                📍 {grupo.label}
               </div>
-              <div style={{ textAlign: "center", fontWeight: 900, color: "#334155" }}>
-                {parsed.tamano}
-              </div>
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={cantidad}
-                onChange={(e) =>
-                  setEditQty((prev) => ({
-                    ...prev,
-                    [key]: e.target.value === "" ? "" : Number(e.target.value),
-                  }))
-                }
+            )}
+            {grupo.lines.map(([uid, l]) => (
+              <div
+                key={`${pedido.id}-${uid}`}
                 style={{
-                  padding: "8px 10px",
-                  borderRadius: 10,
-                  border: "1px solid rgba(15,23,42,0.12)",
-                  textAlign: "center",
-                  fontWeight: 900,
+                  display: "grid",
+                  gridTemplateColumns: "1fr 90px 90px 32px",
+                  gap: 10,
+                  alignItems: "center",
                 }}
-              />
-            </div>
-          );
-        })}
+              >
+                <div style={{ fontWeight: 800, color: "#0f172a" }}>
+                  {mapProdName.get(l.producto_id) || `ID ${l.producto_id}`}
+                </div>
+                <div style={{ textAlign: "center", fontWeight: 900, color: "#334155" }}>
+                  {l.tamano}
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={l.cantidad}
+                  onChange={(e) =>
+                    setEditQty((prev) => ({
+                      ...prev,
+                      [uid]: { ...prev[uid], cantidad: e.target.value === "" ? "" : Number(e.target.value) },
+                    }))
+                  }
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    border: "1px solid rgba(15,23,42,0.12)",
+                    textAlign: "center",
+                    fontWeight: 900,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeLinea(uid)}
+                  title="Quitar esta línea"
+                  style={{ border: "none", background: "transparent", color: "#991b1b", fontWeight: 900, cursor: "pointer", fontSize: 16 }}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
 
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed rgba(15,23,42,0.15)" }}>
+        {/* Destino al que irán los productos que se añadan */}
+        <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b", marginBottom: 6 }}>
+          Destino para los productos que añadas
+        </div>
+        <select
+          value={addDestinoSel}
+          onChange={(e) => setAddDestinoSel(e.target.value)}
+          style={softInputStyle()}
+        >
+          {destinosOriginales.map((d, i) => (
+            <option key={i} value={String(i)}>{d.label}</option>
+          ))}
+          <option value="new">➕ Nuevo destino…</option>
+        </select>
+
+        {addDestinoSel === "new" && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Distrito</div>
+              <select
+                value={nuevoDestino.distrito}
+                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "" }))}
+                style={softInputStyle()}
+              >
+                <option value="">Seleccionar distrito</option>
+                {DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Barrio</div>
+              <select
+                value={nuevoDestino.barrio}
+                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, barrio: e.target.value }))}
+                disabled={!nuevoDestino.distrito}
+                style={{ ...softInputStyle(), opacity: nuevoDestino.distrito ? 1 : 0.66 }}
+              >
+                <option value="">{nuevoDestino.distrito ? "Seleccionar barrio" : "Primero el distrito"}</option>
+                {barriosNuevoDestino.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Dirección</div>
+              <input
+                type="text"
+                value={nuevoDestino.direccion}
+                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
+                placeholder="Calle, número…"
+                style={softInputStyle()}
+              />
+            </div>
+          </div>
+        )}
+
         <input
           type="text"
           placeholder="Buscar productos para añadir por nombre científico..."
           value={editSearch}
           onChange={(e) => setEditSearch(e.target.value)}
-          style={softInputStyle()}
+          style={{ ...softInputStyle(), marginTop: 10 }}
         />
 
         <div
@@ -2303,13 +2432,16 @@ function PedidoDetalleCellOld({
           ) : (
             productosDisponiblesParaEdicion.flatMap((prod) =>
               getFormatoOptions(getProductFormatoConfig(prod)).map((tam) => {
-                const key = lineKey(prod.id, tam);
                 const disponible = Number(prod._stockBySize?.[tam] || 0);
-                if (editQty[key] != null || disponible <= 0) return null;
+                // Oculta si no hay stock o si ya está en ESTE destino concreto.
+                const yaEnDestino = Object.values(editQty).some(
+                  (l) => l.producto_id === prod.id && l.tamano === tam && sameDestino(l, addDestino)
+                );
+                if (yaEnDestino || disponible <= 0) return null;
 
                 return (
                   <div
-                    key={key}
+                    key={lineKey(prod.id, tam)}
                     style={{
                       display: "grid",
                       gridTemplateColumns: "1fr 90px 90px auto",
@@ -2329,20 +2461,33 @@ function PedidoDetalleCellOld({
                       {disponible}
                     </div>
                     <button
-                      onClick={() =>
+                      type="button"
+                      disabled={addDestinoIncompleto}
+                      title={addDestinoIncompleto ? "Completa el destino nuevo (distrito, barrio y dirección)" : undefined}
+                      onClick={() => {
+                        if (addDestinoIncompleto) return;
+                        const uid = `n${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                        const dest = resolveAddDestino();
                         setEditQty((prev) => ({
                           ...prev,
-                          [key]: 1,
-                        }))
-                      }
+                          [uid]: {
+                            producto_id: prod.id,
+                            tamano: tam,
+                            cantidad: 1,
+                            distrito: dest.distrito,
+                            barrio: dest.barrio,
+                            direccion: dest.direccion,
+                          },
+                        }));
+                      }}
                       style={{
                         padding: "8px 10px",
                         borderRadius: 10,
                         border: "1px solid rgba(16,185,129,0.25)",
-                        background: "rgba(16,185,129,0.10)",
-                        color: "#065f46",
+                        background: addDestinoIncompleto ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.10)",
+                        color: addDestinoIncompleto ? "#94a3b8" : "#065f46",
                         fontWeight: 900,
-                        cursor: "pointer",
+                        cursor: addDestinoIncompleto ? "not-allowed" : "pointer",
                       }}
                     >
                       Añadir
@@ -3256,11 +3401,20 @@ export default function Pedidos() {
   const startEdit = (p) => {
     const items = safeArray(p.items);
     const map = {};
+    let n = 0;
     items.forEach((it) => {
       const pid = it.producto_id;
-      const tam = it.tamano || "M12";
-      const cantidad = Number(it.cantidad ?? 0);
-      if (pid) map[lineKey(pid, tam)] = cantidad;
+      if (!pid) return;
+      // Cada línea es una entrada propia (uid) que conserva SU destino, para no
+      // colapsar líneas del mismo producto/tamaño que van a destinos distintos.
+      map[`e${n++}`] = {
+        producto_id: pid,
+        tamano: it.tamano || "M12",
+        cantidad: Number(it.cantidad ?? 0),
+        distrito: it.distrito_destino || p.distrito_destino || "",
+        barrio: it.barrio_destino || p.barrio_destino || "",
+        direccion: it.direccion_destino || p.direccion_destino || "",
+      };
     });
     setEditQty(map);
     setEditSearch("");
@@ -3278,22 +3432,26 @@ export default function Pedidos() {
     try {
       const pedidoOriginal = pedidos.find((p) => p.id === pedidoId);
 
-      const items = Object.entries(editQty)
-        .map(([key, cantidad]) => {
-          const parsed = parseLineKey(key);
-          return {
-            producto_id: parsed.producto_id,
-            tamano: parsed.tamano,
-            cantidad: Number(cantidad),
-          };
-        })
+      const items = Object.values(editQty)
+        .map((l) => ({
+          producto_id: Number(l.producto_id),
+          tamano: l.tamano,
+          cantidad: Number(l.cantidad),
+          // Cada línea lleva SU destino (pedidos con varios destinos).
+          distrito_destino: l.distrito || null,
+          barrio_destino: l.barrio || null,
+          direccion_destino: l.direccion || null,
+        }))
         .filter((x) => x.cantidad > 0 && Number.isFinite(x.producto_id) && x.tamano);
 
+      // Destino a nivel de pedido = el de la primera línea (compatibilidad), con
+      // respaldo en el destino original del pedido.
+      const primero = items[0];
       await updatePedido(pedidoId, {
         items,
-        distrito_destino: pedidoOriginal?.distrito_destino || null,
-        barrio_destino: pedidoOriginal?.barrio_destino || null,
-        direccion_destino: pedidoOriginal?.direccion_destino || null,
+        distrito_destino: primero?.distrito_destino || pedidoOriginal?.distrito_destino || null,
+        barrio_destino: primero?.barrio_destino || pedidoOriginal?.barrio_destino || null,
+        direccion_destino: primero?.direccion_destino || pedidoOriginal?.direccion_destino || null,
       });
 
       stopEdit();
