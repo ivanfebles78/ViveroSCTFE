@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { getPedidos, getProductos, updatePedido, aprobarPedido, denegarPedido, reabrirPedido, decidirPedido, decidirModificacionPedido, descargarPedidoPdf, verFichaPedido } from "../api/api";
 import { formatUsername } from "../utils/format";
 import { formatCantidad } from "../utils/numero";
+import { DISTRITO_BARRIOS, DISTRITOS } from "../utils/destinos";
 
 // Per-item state pill colour map.  Mirrors the global `badge()` helper
 // but tuned for the smaller inline pills inside the items table.
@@ -267,7 +268,8 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
   const [addProductId, setAddProductId] = useState("");
   const [addTam, setAddTam] = useState("");
   const [addQty, setAddQty] = useState("1");
-  const [addDestIdx, setAddDestIdx] = useState(0);
+  const [addDestIdx, setAddDestIdx] = useState("0"); // índice en destinosList, o "new"
+  const [addNuevoDestino, setAddNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "" });
 
   // Disponibilidad por (producto, tamaño) que da el backend.
   const dispMap = useMemo(() => {
@@ -618,7 +620,20 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
       if (onMessage) onMessage(`Solo hay ${addDisp} disponibles de ${_prodNombre(addProductObj)} (${addTam}).`);
       return;
     }
-    const dest = destinosList[addDestIdx] || destinosList[0];
+    let dest;
+    if (addDestIdx === "new") {
+      const distrito = addNuevoDestino.distrito || "";
+      const barrio = addNuevoDestino.barrio || "";
+      const direccion = String(addNuevoDestino.direccion || "").trim();
+      if (!distrito || !barrio || !direccion) {
+        if (onMessage) onMessage("Completa el destino nuevo (distrito, barrio y dirección).");
+        return;
+      }
+      dest = { distrito, barrio, direccion };
+    } else {
+      const d = destinosList[Number(addDestIdx)] || destinosList[0];
+      dest = { distrito: d?.distrito ?? null, barrio: d?.barrio ?? null, direccion: d?.direccion ?? null };
+    }
     setEditLines((prev) => [
       ...prev,
       {
@@ -627,7 +642,7 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
         tamano: addTam,
         nombre: _prodNombre(addProductObj),
         cantidad: n,
-        destino: { distrito: dest?.distrito ?? null, barrio: dest?.barrio ?? null, direccion: dest?.direccion ?? null },
+        destino: { distrito: dest.distrito, barrio: dest.barrio, direccion: dest.direccion },
         matriculas: null,
       },
     ]);
@@ -943,21 +958,55 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
                       {addFiltered.slice(0, 300).map((p) => <option key={p.id} value={p.id}>{_prodNombre(p)}</option>)}
                     </select>
                     {addProductObj ? (
-                      <div style={{ display: "grid", gridTemplateColumns: variosDestinos ? "1fr 1fr 1fr" : "1fr 1fr", gap: 10, marginTop: 10 }}>
-                        <select value={addTam} onChange={(e) => setAddTam(e.target.value)} style={selMini}>
-                          <option value="">Tamaño…</option>
-                          {addSizes.map((t) => {
-                            const d = Math.max(0, poolFor(addProductObj.id, t) - editUsedByKey(addProductObj.id, t));
-                            return <option key={t} value={t} disabled={d <= 0}>{t} ({d} disp.)</option>;
-                          })}
-                        </select>
-                        <input type="number" min={1} max={addDisp || undefined} value={addQty} onChange={(e) => setAddQty(e.target.value)} placeholder="Cantidad" style={selMini} />
-                        {variosDestinos ? (
-                          <select value={addDestIdx} onChange={(e) => setAddDestIdx(Number(e.target.value))} style={selMini}>
-                            {destinosList.map((d, i) => <option key={i} value={i}>{d.label}</option>)}
+                      <>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                          <select value={addTam} onChange={(e) => setAddTam(e.target.value)} style={selMini}>
+                            <option value="">Tamaño…</option>
+                            {addSizes.map((t) => {
+                              const d = Math.max(0, poolFor(addProductObj.id, t) - editUsedByKey(addProductObj.id, t));
+                              return <option key={t} value={t} disabled={d <= 0}>{t} ({d} disp.)</option>;
+                            })}
                           </select>
+                          <input type="number" min={1} max={addDisp || undefined} value={addQty} onChange={(e) => setAddQty(e.target.value)} placeholder="Cantidad" style={selMini} />
+                        </div>
+                        {!pedido?.tratamiento_interno && pedido?.tipo !== "reposicion" ? (
+                          <div style={{ marginTop: 10 }}>
+                            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Destino</div>
+                            <select value={addDestIdx} onChange={(e) => setAddDestIdx(e.target.value)} style={selMini}>
+                              {destinosList.map((d, i) => <option key={i} value={String(i)}>{d.label}</option>)}
+                              <option value="new">➕ Nuevo destino…</option>
+                            </select>
+                            {addDestIdx === "new" ? (
+                              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                                <select
+                                  value={addNuevoDestino.distrito}
+                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "" }))}
+                                  style={selMini}
+                                >
+                                  <option value="">Distrito…</option>
+                                  {DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
+                                </select>
+                                <select
+                                  value={addNuevoDestino.barrio}
+                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, barrio: e.target.value }))}
+                                  disabled={!addNuevoDestino.distrito}
+                                  style={{ ...selMini, opacity: addNuevoDestino.distrito ? 1 : 0.66 }}
+                                >
+                                  <option value="">{addNuevoDestino.distrito ? "Barrio…" : "Primero el distrito"}</option>
+                                  {(DISTRITO_BARRIOS[addNuevoDestino.distrito] || []).map((b) => <option key={b} value={b}>{b}</option>)}
+                                </select>
+                                <input
+                                  type="text"
+                                  value={addNuevoDestino.direccion}
+                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
+                                  placeholder="Dirección (calle, número…)"
+                                  style={{ ...selMini, gridColumn: "1 / -1" }}
+                                />
+                              </div>
+                            ) : null}
+                          </div>
                         ) : null}
-                      </div>
+                      </>
                     ) : null}
                     {addProductObj && addTam ? (
                       <div style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: addDisp > 0 ? "#64748b" : "#991b1b" }}>

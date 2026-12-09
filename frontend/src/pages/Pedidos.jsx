@@ -7,6 +7,7 @@ import { formatUsername } from "../utils/format";
 import { formatFechaCanaria } from "../utils/fecha";
 import { getProductFormatoConfig, getFormatoOptions } from "../utils/formato";
 import { formatCantidad } from "../utils/numero";
+import { DISTRITO_BARRIOS, DISTRITOS } from "../utils/destinos";
 import {
   getPedidos,
   getProductos,
@@ -107,103 +108,8 @@ const estadoLabel = (estado) => {
   return e || "—";
 };
 
-const DISTRITO_BARRIOS = {
-  Anaga: [
-    "Almáciga",
-    "Afur",
-    "Casas de La Cumbre",
-    "Chamorga",
-    "Cueva Bermeja",
-    "El Bailadero",
-    "El Suculum",
-    "Igueste San Andrés",
-    "La Alegría",
-    "Lomo de las Bodegas-La Cumbrilla",
-    "Los Campitos",
-    "María Jiménez",
-    "Roque Negro",
-    "San Andrés",
-    "Taborno",
-    "Taganana",
-    "Valle Tahodio",
-    "Valleseco",
-    "Benijo",
-    "El Draguillo",
-    "Catalanes",
-  ],
-  "Centro-Ifara": [
-    "Barrio Nuevo",
-    "Duggi",
-    "Ifara",
-    "Las Acacias",
-    "Las Mimosas",
-    "Los Hoteles",
-    "Los Lavaderos",
-    "Salamanca",
-    "Toscal",
-    "Urbanización Anaga",
-    "Uruguay",
-    "Zona Centro",
-    "Zona Rambla",
-  ],
-  "Salud-La Salle": [
-    "Buenavista",
-    "Chapatal",
-    "Cruz del Señor",
-    "Cuatro Torres",
-    "Cuesta de Piedra",
-    "El Cabo",
-    "El Perú",
-    "La Salle",
-    "La Salud",
-    "La Victoria",
-    "Los Gladiolos",
-    "Los Llanos",
-    "San Sebastián",
-    "Villa Ascensión",
-  ],
-  "Ofra-Costa Sur": [
-    "Chimisay",
-    "Ballester",
-    "Buenos Aires",
-    "Camino del Hierro",
-    "César Casariego",
-    "Chamberí",
-    "Finca La Multa",
-    "García Escámez",
-    "Juan XXIII",
-    "Las Cabritas",
-    "Las Delicias",
-    "Las Retamas",
-    "Mayorazgo",
-    "Miramar",
-    "Moraditas",
-    "Nuevo Obrero",
-    "San Antonio",
-    "San Pío X",
-    "Santa Clara",
-    "Somosierra",
-    "Tío Pino",
-    "Tristán",
-    "Villa Benítez",
-    "Vistabella",
-  ],
-  Suroeste: [
-    "Acorán",
-    "Alisios",
-    "Añaza",
-    "Barranco Grande",
-    "El Chorrillo",
-    "El Sobradillo",
-    "El Tablero",
-    "La Gallega",
-    "Llano del Moro",
-    "Santa María del Mar",
-    "Tíncer",
-  ],
-};
-
-const DISTRITOS = Object.keys(DISTRITO_BARRIOS);
+// Taxonomía de destinos (distritos/barrios) extraída a un módulo compartido,
+// usada también por el editor de Aprobaciones.
 
 const safeArray = (x) => (Array.isArray(x) ? x : []);
 
