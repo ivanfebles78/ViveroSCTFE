@@ -14,11 +14,15 @@ const MESES = [
 ];
 const DIAS_SEMANA = ["L", "M", "X", "J", "V", "S", "D"];
 
-// Franjas horarias en tramos de cuarto de hora (00, 15, 30, 45).
+// Franjas horarias en tramos de cuarto de hora dentro del horario laboral:
+// de 07:00 a 19:00 (7 de la mañana a 7 de la tarde), ambas incluidas.
+const HORA_MIN = 7;
+const HORA_MAX = 19;
 const HORAS_SLOTS = (() => {
   const out = [];
-  for (let h = 0; h < 24; h++) {
+  for (let h = HORA_MIN; h <= HORA_MAX; h++) {
     for (const m of [0, 15, 30, 45]) {
+      if (h === HORA_MAX && m > 0) break; // la última franja es 19:00
       out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
     }
   }

@@ -5383,12 +5383,17 @@ def _validar_hora(valor):
     try:
         hh, mm = v.split(":")
         hh_i, mm_i = int(hh), int(mm)
-        # Minutos solo en tramos de cuarto de hora.
-        if 0 <= hh_i <= 23 and mm_i in (0, 15, 30, 45):
+        # Minutos solo en tramos de cuarto de hora y dentro del horario laboral
+        # 07:00–19:00 (7 de la mañana a 7 de la tarde), 19:00 incluido.
+        en_franja = (7 <= hh_i <= 18 and mm_i in (0, 15, 30, 45)) or (hh_i == 19 and mm_i == 0)
+        if en_franja:
             return f"{hh_i:02d}:{mm_i:02d}"
     except (ValueError, AttributeError):
         pass
-    raise HTTPException(status_code=400, detail=f"Hora inválida (usa minutos 00, 15, 30 o 45): {valor}")
+    raise HTTPException(
+        status_code=400,
+        detail=f"Hora inválida: solo se permiten entradas entre las 07:00 y las 19:00, en tramos de 15 minutos ({valor}).",
+    )
 
 
 class CalendarioConfigIn(BaseModel):
