@@ -373,7 +373,7 @@ function coverPage() {
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({ text: "─── ", size: 28, color: COLORS.primary }),
-        new TextRun({ text: "Versión 1.4", size: 24, bold: true, color: COLORS.primary }),
+        new TextRun({ text: "Versión 1.5", size: 24, bold: true, color: COLORS.primary }),
         new TextRun({ text: " ───", size: 28, color: COLORS.primary }),
       ],
       spacing: { before: 400, after: 120 },
@@ -463,8 +463,13 @@ function introduccion() {
       "Si lees este documento en Word o en PDF, los títulos del índice son enlaces clicables. Mantén pulsada la tecla Ctrl y haz clic en cualquier entrada para saltar a la sección correspondiente.",
     ]),
     spacer(160),
-    h2("Novedades de las versiones 1.1 a 1.4"),
+    h2("Novedades de las versiones 1.1 a 1.5"),
     p("Esta edición recoge las funcionalidades incorporadas al sistema desde la primera versión. Encontrarás cada una explicada en su módulo, marcada con un cuadro morado ✨ NOVEDAD."),
+    novedad("Nuevo en la versión 1.5", [
+      "• Nuevo módulo Calendario: agenda compartida con vista mensual y entradas por día (título, descripción, fecha, hora de inicio y fin estimada en tramos de 15 minutos), con navegación entre meses (sección 4.14).",
+      "• No se pueden fijar entradas en días no laborables: fines de semana (siempre) ni festivos; el administrador define la lista de festivos y qué roles pueden ver/editar el calendario (sección 4.14).",
+      "• Nuevo rol “UTE Manager”: mismos permisos que la empresa externa y, además, puede editar el calendario (la empresa externa solo lo ve).",
+    ]),
     novedad("Nuevo en la versión 1.4", [
       "• Ficha de propagación obligatoria al registrar una entrada directa al vivero con plantas en tamaño semillero; sin ella no se puede completar el movimiento (sección 4.3.2).",
       "• El administrador puede adjuntar la ficha de propagación a entradas con semillero ya registradas, desde la propia lista de Movimientos (sección 4.3.2).",
@@ -1408,6 +1413,49 @@ function moduloInformes() {
   ];
 }
 
+function moduloCalendario() {
+  return [
+    h2("4.14 Calendario"),
+    p(
+      "El Calendario es una agenda compartida del vivero. Se abre desde la opción “Calendario” del menú de la izquierda y ocupa toda la parte derecha de la pantalla. La opción solo aparece si tu rol tiene permiso para verlo (lo define el administrador)."
+    ),
+    spacer(120),
+    h3("Vista mensual"),
+    bullet("Muestra el mes completo, con el día de hoy resaltado."),
+    bullet("Cambia de mes con las flechas ‹ y › de la parte superior; el botón “Hoy” vuelve al mes actual."),
+    bullet("Los días que tienen entradas muestran un contador en la esquina."),
+    bullet("Los días no laborables (fines de semana y festivos) aparecen marcados en ámbar y no admiten entradas."),
+    spacer(120),
+    h3("Añadir una entrada"),
+    numbered("Pulsa un día laborable del calendario."),
+    numbered("En el panel de la derecha, rellena el título (obligatorio) y, si quieres, una descripción."),
+    numbered("La fecha es la del día que has seleccionado."),
+    numbered("Elige la hora de inicio y la hora de finalización (estimada). Las horas se eligen en tramos de cuarto de hora: 00, 15, 30 y 45."),
+    numbered("Pulsa “Añadir entrada”. Aparecerá en la lista del día."),
+    spacer(120),
+    p(
+      "Cada entrada se puede editar (✎) o eliminar (🗑) si tu rol tiene permiso de edición. Las entradas son compartidas: las ven todos los roles con permiso de ver."
+    ),
+    spacer(120),
+    novedad("Nuevo en la versión 1.5", [
+      "• Nuevo módulo Calendario: agenda compartida con vista mensual, entradas por día (título, descripción, fecha, hora de inicio y fin estimada en tramos de 15 minutos) y navegación entre meses.",
+      "• No se pueden fijar entradas en días no laborables: los fines de semana se bloquean siempre y el administrador define la lista de festivos.",
+      "• El administrador decide qué roles pueden VER y qué roles pueden EDITAR el calendario (el administrador siempre puede).",
+      "• Nuevo rol “UTE Manager”: tiene los mismos permisos que la empresa externa y, además, puede editar el calendario. La empresa externa solo puede verlo.",
+    ]),
+    spacer(160),
+    info("Permisos y festivos (solo administrador)", [
+      "Con el botón “⚙ Permisos y festivos” (arriba a la derecha de la página) el administrador marca, por cada rol, si puede Ver y/o Editar el calendario, y gestiona la lista de festivos (añadir o quitar fechas). Los fines de semana se bloquean siempre, aparte de los festivos.",
+    ]),
+    spacer(160),
+    imagePlaceholder(
+      "Calendario mensual",
+      "Captura del calendario con un día seleccionado, el panel de entradas a la derecha y los días no laborables marcados."
+    ),
+    pageBreak(),
+  ];
+}
+
 function moduloMapa() {
   return [
     h2("4.10 Mapa visual del vivero"),
@@ -1856,7 +1904,7 @@ const doc = new Document({
           children: [
             new Paragraph({
               children: [
-                new TextRun({ text: "Versión 1.3", size: 18, color: COLORS.textMuted }),
+                new TextRun({ text: "Versión 1.5", size: 18, color: COLORS.textMuted }),
                 new TextRun({ text: "\t" }),
                 new TextRun({ text: "Página ", size: 18, color: COLORS.textMuted }),
                 new TextRun({ children: [PageNumber.CURRENT], size: 18, color: COLORS.textMuted }),
@@ -1889,6 +1937,7 @@ const doc = new Document({
         ...moduloUsuarios(),
         ...moduloConexiones(),
         ...moduloTratamiento(),
+        ...moduloCalendario(),
         ...buenasPracticas(),
         ...faq(),
         ...soporte(),
