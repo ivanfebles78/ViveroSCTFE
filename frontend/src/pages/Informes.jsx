@@ -1567,6 +1567,163 @@ function EmptyState({ text = "No hay datos para mostrar." }) {
   );
 }
 
+// Etiqueta de destino de una salida externa: ubicación (distrito · barrio ·
+// dirección) y, en su defecto, tipo/zona de destino.
+function _destinoSalidaLabel(row) {
+  const ubic = [row?.distrito_destino, row?.barrio_destino, row?.direccion_destino]
+    .filter(Boolean)
+    .join(" · ");
+  if (ubic) return ubic;
+  const alt = [row?.destino_tipo, row?.zona_destino].filter(Boolean).join(" · ");
+  return alt || "Sin destino";
+}
+
+// Modal de resumen de salidas por especie, con desglose por destino y vista en
+// tabla o en gráfico de barras (total por producto).
+function ResumenSalidasModal({ rows, onClose }) {
+  const [vista, setVista] = useState("tabla"); // "tabla" | "grafico"
+  const [expandido, setExpandido] = useState({}); // { [producto_id]: true }
+
+  // Agregación por especie (producto): total y desglose por destino.
+  const especies = useMemo(() => {
+    const map = new Map();
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const pid = r?.producto_id ?? _nombreProd(r);
+      const cant = Number(r?.cantidad || 0);
+      if (!map.has(pid)) {
+        map.set(pid, { id: pid, nombre: _nombreProd(r) || "—", total: 0, destinos: new Map() });
+      }
+      const e = map.get(pid);
+      e.total += cant;
+      const dLabel = _destinoSalidaLabel(r);
+      e.destinos.set(dLabel, (e.destinos.get(dLabel) || 0) + cant);
+    }
+    return [...map.values()]
+      .map((e) => ({
+        ...e,
+        destinos: [...e.destinos.entries()]
+          .map(([label, total]) => ({ label, total }))
+          .sort((a, b) => b.total - a.total),
+      }))
+      .sort((a, b) => b.total - a.total);
+  }, [rows]);
+
+  const totalGeneral = useMemo(() => especies.reduce((s, e) => s + e.total, 0), [especies]);
+  const chartData = useMemo(() => especies.map((e) => ({ nombre: e.nombre, cantidad: e.total })), [especies]);
+
+  const toggle = (id) => setExpandido((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(15,23,42,0.55)",
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "center",
+        padding: "5vh 16px",
+        zIndex: 1000,
+        overflowY: "auto",
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          ...cardStyle(),
+          width: "min(820px, 100%)",
+          maxHeight: "90vh",
+          display: "flex",
+          flexDirection: "column",
+          padding: 0,
+          overflow: "hidden",
+        }}
+      >
+        {/* Cabecera */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "16px 20px", borderBottom: "1px solid rgba(15,23,42,0.10)" }}>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 900, color: "#0f172a" }}>Resumen de salidas por especie</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#0f6e56", marginTop: 2 }}>
+              {especies.length} {especies.length === 1 ? "especie" : "especies"} · Total {fmtNum(totalGeneral)}
+            </div>
+          </div>
+          <button onClick={onClose} style={{ border: "none", background: "transparent", fontSize: 22, fontWeight: 900, color: "#64748b", cursor: "pointer", lineHeight: 1 }} title="Cerrar">✕</button>
+        </div>
+
+        {/* Conmutador de vista */}
+        <div style={{ display: "flex", gap: 8, padding: "12px 20px 0" }}>
+          {[
+            { k: "tabla", l: "📋 Tabla" },
+            { k: "grafico", l: "📊 Gráfico" },
+          ].map((v) => (
+            <button
+              key={v.k}
+              onClick={() => setVista(v.k)}
+              style={{
+                padding: "8px 14px",
+                borderRadius: 10,
+                border: vista === v.k ? "1px solid #0f766e" : "1px solid rgba(15,23,42,0.15)",
+                background: vista === v.k ? "rgba(15,118,110,0.12)" : "#fff",
+                color: vista === v.k ? "#0f766e" : "#334155",
+                fontWeight: 900,
+                cursor: "pointer",
+              }}
+            >
+              {v.l}
+            </button>
+          ))}
+        </div>
+
+        {/* Cuerpo */}
+        <div style={{ padding: 20, overflowY: "auto" }}>
+          {especies.length === 0 ? (
+            <EmptyState text="No hay salidas para resumir." />
+          ) : vista === "grafico" ? (
+            <BarrasHorizontales data={chartData} valueFmt={fmtNum} />
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={thStyle()}>Especie</th>
+                  <th style={{ ...thStyle(), textAlign: "right" }}>Salidas</th>
+                  <th style={{ ...thStyle(), width: 140, textAlign: "center" }}>Desglose</th>
+                </tr>
+              </thead>
+              <tbody>
+                {especies.map((e) => (
+                  <React.Fragment key={e.id}>
+                    <tr>
+                      <td style={{ ...tdStyle(), fontWeight: 800, fontStyle: "italic" }}>{e.nombre}</td>
+                      <td style={{ ...tdStyle(), textAlign: "right", fontWeight: 900 }}>{fmtNum(e.total)}</td>
+                      <td style={{ ...tdStyle(), textAlign: "center" }}>
+                        <button
+                          onClick={() => toggle(e.id)}
+                          style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(15,23,42,0.15)", background: expandido[e.id] ? "rgba(15,118,110,0.10)" : "#fff", color: "#0f766e", fontWeight: 800, cursor: "pointer", fontSize: 12.5 }}
+                        >
+                          {expandido[e.id] ? "Ocultar ▲" : `Ver destinos (${e.destinos.length}) ▾`}
+                        </button>
+                      </td>
+                    </tr>
+                    {expandido[e.id] &&
+                      e.destinos.map((d, i) => (
+                        <tr key={`${e.id}-${i}`} style={{ background: "rgba(15,118,110,0.04)" }}>
+                          <td style={{ ...tdStyle(), paddingLeft: 28, color: "#475569", fontWeight: 700 }}>↳ {d.label}</td>
+                          <td style={{ ...tdStyle(), textAlign: "right", fontWeight: 800, color: "#334155" }}>{fmtNum(d.total)}</td>
+                          <td style={tdStyle()} />
+                        </tr>
+                      ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Informes() {
   const { me } = useOutletContext();
 
@@ -1649,6 +1806,7 @@ export default function Informes() {
   const [direccion, setDireccion] = useState("");
   const [externosData, setExternosData] = useState([]);
   const [externosSearched, setExternosSearched] = useState(false);
+  const [showResumenSalidas, setShowResumenSalidas] = useState(false);
   const [externosCategoria, setExternosCategoria] = useState("");
   const [externosSubcategoria, setExternosSubcategoria] = useState("");
   const [externosProducto, setExternosProducto] = useState("");
@@ -4257,9 +4415,14 @@ Productos con fecha de caducidad
                       Total elementos: {fmtNum(externosTotal)} · {externosVisibles.length} {externosVisibles.length === 1 ? "movimiento" : "movimientos"}
                     </span>
                   </div>
-                  <button onClick={exportarExternosExcel} style={secondaryBtnStyle()}>
-                    ⬇ Exportar a Excel
-                  </button>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <button onClick={() => setShowResumenSalidas(true)} style={secondaryBtnStyle()}>
+                      📊 Resumen por especie
+                    </button>
+                    <button onClick={exportarExternosExcel} style={secondaryBtnStyle()}>
+                      ⬇ Exportar a Excel
+                    </button>
+                  </div>
                 </div>
 
                 <div style={{ overflowX: "auto" }}>
@@ -4301,6 +4464,13 @@ Productos con fecha de caducidad
                   </table>
                 </div>
               </div>
+            )}
+
+            {showResumenSalidas && (
+              <ResumenSalidasModal
+                rows={externosVisibles}
+                onClose={() => setShowResumenSalidas(false)}
+              />
             )}
           </>
         )}
