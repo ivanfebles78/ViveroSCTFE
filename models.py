@@ -430,3 +430,36 @@ class ConexionUsuario(Base):
     last_seen_at = Column(DateTime, nullable=True)
     # Desconexión explícita (botón "Salir").
     logout_at = Column(DateTime, nullable=True)
+
+
+# =========================
+# CALENDARIO
+# Agenda compartida de la aplicación. El admin define qué roles pueden VER y
+# qué roles pueden EDITAR el calendario (listas de roles separadas por comas).
+# =========================
+class CalendarioConfig(Base):
+    __tablename__ = "calendario_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # Roles permitidos, como CSV (p. ej. "admin,manager,tecnico"). El admin
+    # siempre puede ver y editar, esté o no en la lista.
+    roles_ver = Column(Text, nullable=False, default="")
+    roles_editar = Column(Text, nullable=False, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_by = Column(String(150), nullable=True)
+
+
+class EventoCalendario(Base):
+    __tablename__ = "calendario_eventos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    titulo = Column(String(200), nullable=False)
+    descripcion = Column(Text, nullable=True)
+    fecha = Column(Date, nullable=False, index=True)
+    # Horas como texto "HH:MM" (la de fin es estimada). Opcionales.
+    hora_inicio = Column(String(5), nullable=True)
+    hora_fin = Column(String(5), nullable=True)
+
+    created_by = Column(String(150), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

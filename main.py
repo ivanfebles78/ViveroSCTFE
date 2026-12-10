@@ -37,6 +37,8 @@ from models import (
     AccountToken,
     ZonaPolygon,
     ConexionUsuario,
+    CalendarioConfig,
+    EventoCalendario,
     Base,
 )
 from schemas import PedidoActionRequest, PedidoDecidirRequest, PedidoOut
@@ -5312,6 +5314,223 @@ def put_zonas_config(
 
     rows = db.query(ZonaPolygon).order_by(ZonaPolygon.sort_order.asc(), ZonaPolygon.id.asc()).all()
     return [_serialize_zona(z) for z in rows]
+
+
+# =============================
+# CALENDARIO (agenda compartida)
+# =============================
+_ROLES_VALIDOS_CAL = ["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "proveedor", "observador"]
+
+
+def _csv_a_roles(csv: str) -> list[str]:
+    return [r.strip().lower() for r in (csv or "").split(",") if r.strip()]
+
+
+def _get_calendario_config(db: Session) -> CalendarioConfig:
+    cfg = db.query(CalendarioConfig).order_by(CalendarioConfig.id.asc()).first()
+    if cfg is None:
+        # Por defecto: ven los roles operativos; editan admin y manager.
+        cfg = CalendarioConfig(
+            roles_ver="admin,manager,tecnico,gestor_vivero,observador",
+            roles_editar="admin,manager",
+        )
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+    return cfg
+
+
+def _puede_ver_calendario(cfg: CalendarioConfig, user: Usuario) -> bool:
+    rol = (user.rol or "").strip().lower()
+    return rol == "admin" or rol in _csv_a_roles(cfg.roles_ver)
+
+
+def _puede_editar_calendario(cfg: CalendarioConfig, user: Usuario) -> bool:
+    rol = (user.rol or "").strip().lower()
+    return rol == "admin" or rol in _csv_a_roles(cfg.roles_editar)
+
+
+def _evento_to_dict(ev: EventoCalendario) -> dict:
+    return {
+        "id": ev.id,
+        "titulo": ev.titulo,
+        "descripcion": ev.descripcion,
+        "fecha": ev.fecha.isoformat() if ev.fecha else None,
+        "hora_inicio": ev.hora_inicio,
+        "hora_fin": ev.hora_fin,
+        "created_by": ev.created_by,
+    }
+
+
+def _validar_hora(valor):
+    """Devuelve 'HH:MM' validada o None (acepta vacío → None)."""
+    v = (valor or "").strip()
+    if not v:
+        return None
+    try:
+        hh, mm = v.split(":")
+        hh_i, mm_i = int(hh), int(mm)
+        if 0 <= hh_i <= 23 and 0 <= mm_i <= 59:
+            return f"{hh_i:02d}:{mm_i:02d}"
+    except (ValueError, AttributeError):
+        pass
+    raise HTTPException(status_code=400, detail=f"Hora inválida: {valor}")
+
+
+class CalendarioConfigIn(BaseModel):
+    roles_ver: List[str] = []
+    roles_editar: List[str] = []
+
+
+class EventoCalendarioIn(BaseModel):
+    titulo: str
+    descripcion: Optional[str] = None
+    fecha: str  # "YYYY-MM-DD"
+    hora_inicio: Optional[str] = None
+    hora_fin: Optional[str] = None
+
+
+@app.get("/calendario/config")
+def get_calendario_config(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    """Devuelve la configuración de permisos y lo que ESTE usuario puede hacer."""
+    cfg = _get_calendario_config(db)
+    return {
+        "roles_ver": _csv_a_roles(cfg.roles_ver),
+        "roles_editar": _csv_a_roles(cfg.roles_editar),
+        "puede_ver": _puede_ver_calendario(cfg, current_user),
+        "puede_editar": _puede_editar_calendario(cfg, current_user),
+        "es_admin": (current_user.rol or "").strip().lower() == "admin",
+        "roles_disponibles": _ROLES_VALIDOS_CAL,
+    }
+
+
+@app.put("/calendario/config")
+def put_calendario_config(
+    payload: CalendarioConfigIn,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles(["admin"])),
+):
+    """Solo admin: define qué roles pueden VER y EDITAR el calendario."""
+    cfg = _get_calendario_config(db)
+
+    def _limpiar(roles):
+        vistos = []
+        for x in (roles or []):
+            r = str(x).strip().lower()
+            if r in _ROLES_VALIDOS_CAL and r not in vistos:
+                vistos.append(r)
+        return ",".join(vistos)
+
+    cfg.roles_ver = _limpiar(payload.roles_ver)
+    cfg.roles_editar = _limpiar(payload.roles_editar)
+    cfg.updated_by = current_user.username
+    db.commit()
+    db.refresh(cfg)
+    return {
+        "roles_ver": _csv_a_roles(cfg.roles_ver),
+        "roles_editar": _csv_a_roles(cfg.roles_editar),
+    }
+
+
+@app.get("/calendario/eventos")
+def list_calendario_eventos(
+    desde: Optional[str] = None,
+    hasta: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    cfg = _get_calendario_config(db)
+    if not _puede_ver_calendario(cfg, current_user):
+        raise HTTPException(status_code=403, detail="No tienes permiso para ver el calendario.")
+    q = db.query(EventoCalendario)
+    try:
+        if desde:
+            q = q.filter(EventoCalendario.fecha >= date.fromisoformat(desde))
+        if hasta:
+            q = q.filter(EventoCalendario.fecha <= date.fromisoformat(hasta))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Rango de fechas inválido.")
+    eventos = q.order_by(EventoCalendario.fecha.asc(), EventoCalendario.hora_inicio.asc().nullsfirst()).all()
+    return [_evento_to_dict(e) for e in eventos]
+
+
+@app.post("/calendario/eventos")
+def crear_calendario_evento(
+    payload: EventoCalendarioIn,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    cfg = _get_calendario_config(db)
+    if not _puede_editar_calendario(cfg, current_user):
+        raise HTTPException(status_code=403, detail="No tienes permiso para editar el calendario.")
+    titulo = (payload.titulo or "").strip()
+    if not titulo:
+        raise HTTPException(status_code=400, detail="El título es obligatorio.")
+    try:
+        fecha = date.fromisoformat((payload.fecha or "").strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fecha inválida.")
+    ev = EventoCalendario(
+        titulo=titulo[:200],
+        descripcion=(payload.descripcion or "").strip() or None,
+        fecha=fecha,
+        hora_inicio=_validar_hora(payload.hora_inicio),
+        hora_fin=_validar_hora(payload.hora_fin),
+        created_by=current_user.username,
+    )
+    db.add(ev)
+    db.commit()
+    db.refresh(ev)
+    return _evento_to_dict(ev)
+
+
+@app.put("/calendario/eventos/{evento_id}")
+def actualizar_calendario_evento(
+    evento_id: int,
+    payload: EventoCalendarioIn,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    cfg = _get_calendario_config(db)
+    if not _puede_editar_calendario(cfg, current_user):
+        raise HTTPException(status_code=403, detail="No tienes permiso para editar el calendario.")
+    ev = db.query(EventoCalendario).filter(EventoCalendario.id == evento_id).first()
+    if not ev:
+        raise HTTPException(status_code=404, detail="Entrada no encontrada.")
+    titulo = (payload.titulo or "").strip()
+    if not titulo:
+        raise HTTPException(status_code=400, detail="El título es obligatorio.")
+    try:
+        ev.fecha = date.fromisoformat((payload.fecha or "").strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fecha inválida.")
+    ev.titulo = titulo[:200]
+    ev.descripcion = (payload.descripcion or "").strip() or None
+    ev.hora_inicio = _validar_hora(payload.hora_inicio)
+    ev.hora_fin = _validar_hora(payload.hora_fin)
+    db.commit()
+    db.refresh(ev)
+    return _evento_to_dict(ev)
+
+
+@app.delete("/calendario/eventos/{evento_id}")
+def borrar_calendario_evento(
+    evento_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    cfg = _get_calendario_config(db)
+    if not _puede_editar_calendario(cfg, current_user):
+        raise HTTPException(status_code=403, detail="No tienes permiso para editar el calendario.")
+    ev = db.query(EventoCalendario).filter(EventoCalendario.id == evento_id).first()
+    if not ev:
+        raise HTTPException(status_code=404, detail="Entrada no encontrada.")
+    db.delete(ev)
+    db.commit()
+    return {"ok": True}
 
 
 # =============================

@@ -471,6 +471,41 @@ export const updateZonasConfig = async (zonas) => {
   return data;
 };
 
+// ---------------- CALENDARIO ----------------
+
+export const getCalendarioConfig = async () => {
+  const { data } = await api.get("/calendario/config");
+  return data;
+};
+
+export const updateCalendarioConfig = async (payload) => {
+  const { data } = await api.put("/calendario/config", payload);
+  return data;
+};
+
+export const getCalendarioEventos = async (desde, hasta) => {
+  const params = {};
+  if (desde) params.desde = desde;
+  if (hasta) params.hasta = hasta;
+  const { data } = await api.get("/calendario/eventos", { params });
+  return data;
+};
+
+export const crearCalendarioEvento = async (payload) => {
+  const { data } = await api.post("/calendario/eventos", payload);
+  return data;
+};
+
+export const actualizarCalendarioEvento = async (id, payload) => {
+  const { data } = await api.put(`/calendario/eventos/${id}`, payload);
+  return data;
+};
+
+export const borrarCalendarioEvento = async (id) => {
+  const { data } = await api.delete(`/calendario/eventos/${id}`);
+  return data;
+};
+
 // =========================
 // ADMIN USERS
 // =========================

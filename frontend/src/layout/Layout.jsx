@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout } from "../api/api";
+import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig } from "../api/api";
+import CalendarioModal from "../components/calendario/CalendarioModal";
 import mapaVivero from "../assets/mapa-vivero.png";
 import zonasDefault from "../components/vivero/zonasConfig";
 import ZoneEditor from "../components/vivero/ZoneEditor";
@@ -1474,6 +1475,8 @@ export default function Layout() {
   const [pedidosUsuario, setPedidosUsuario] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarPuedeVer, setCalendarPuedeVer] = useState(false);
   const [readNotificationIds, setReadNotificationIds] = useState(() =>
     getReadNotificationsFromStorage()
   );
@@ -1656,6 +1659,21 @@ export default function Layout() {
 
   const userRole = me?.rol || me?.role || "";
   const isAdmin = userRole === "admin";
+
+  // ¿Puede este usuario ver el calendario? (lo define el admin por rol).
+  useEffect(() => {
+    if (!userRole) {
+      setCalendarPuedeVer(false);
+      return;
+    }
+    let vivo = true;
+    getCalendarioConfig()
+      .then((c) => vivo && setCalendarPuedeVer(!!c?.puede_ver))
+      .catch(() => vivo && setCalendarPuedeVer(false));
+    return () => {
+      vivo = false;
+    };
+  }, [userRole]);
   const sidebarWidth = 220;
   const canSeeNotifications = userRole && userRole !== "empresa_externa";
   const hasUnreadNotifications = canSeeNotifications && unreadNotifications.length > 0;
@@ -1842,6 +1860,46 @@ export default function Layout() {
               flexWrap: "wrap",
             }}
           >
+            {calendarPuedeVer && (
+              <button
+                onClick={() => setCalendarOpen(true)}
+                title="Calendario"
+                aria-label="Abrir calendario"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  height: 44,
+                  padding: "0 16px",
+                  borderRadius: 14,
+                  background: "linear-gradient(135deg, #0f766e 0%, #0e7490 100%)",
+                  border: "1px solid rgba(15,118,110,0.4)",
+                  boxShadow: "0 8px 18px rgba(15,118,110,0.18)",
+                  cursor: "pointer",
+                  color: "#ffffff",
+                  fontWeight: 800,
+                  fontSize: 14,
+                  fontFamily: "inherit",
+                  transition: "transform 0.18s ease, box-shadow 0.18s ease",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = "translateY(-1px) scale(1.02)";
+                  e.currentTarget.style.boxShadow = "0 12px 22px rgba(15,118,110,0.28)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = "translateY(0) scale(1)";
+                  e.currentTarget.style.boxShadow = "0 8px 18px rgba(15,118,110,0.18)";
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <rect x="3" y="4.5" width="18" height="16" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M3 9h18" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M8 2.5v4M16 2.5v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+                <span>Calendario</span>
+              </button>
+            )}
+
             {isAdmin && (
               <button
                 onClick={() => navigate("/admin/usuarios")}
@@ -2009,6 +2067,8 @@ export default function Layout() {
       </div>
 
       <WelcomeModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+
+      <CalendarioModal open={calendarOpen} onClose={() => setCalendarOpen(false)} />
 
       <ZonaMapModal open={mapOpen} onClose={() => setMapOpen(false)} isAdmin={isAdmin} />
       {canSeeNotifications && (
