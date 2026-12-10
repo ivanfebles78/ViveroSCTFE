@@ -5534,8 +5534,9 @@ def actualizar_calendario_evento(
     current_user: Usuario = Depends(get_current_user),
 ):
     cfg = _get_calendario_config(db)
-    if not _puede_editar_calendario(cfg, current_user):
-        raise HTTPException(status_code=403, detail="No tienes permiso para editar el calendario.")
+    # Editar una entrada YA EXISTENTE queda reservado al administrador.
+    if (current_user.rol or "").strip().lower() != "admin":
+        raise HTTPException(status_code=403, detail="Solo el administrador puede modificar entradas del calendario.")
     ev = db.query(EventoCalendario).filter(EventoCalendario.id == evento_id).first()
     if not ev:
         raise HTTPException(status_code=404, detail="Entrada no encontrada.")
@@ -5564,9 +5565,9 @@ def borrar_calendario_evento(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user),
 ):
-    cfg = _get_calendario_config(db)
-    if not _puede_editar_calendario(cfg, current_user):
-        raise HTTPException(status_code=403, detail="No tienes permiso para editar el calendario.")
+    # Eliminar una entrada ya existente queda reservado al administrador.
+    if (current_user.rol or "").strip().lower() != "admin":
+        raise HTTPException(status_code=403, detail="Solo el administrador puede eliminar entradas del calendario.")
     ev = db.query(EventoCalendario).filter(EventoCalendario.id == evento_id).first()
     if not ev:
         raise HTTPException(status_code=404, detail="Entrada no encontrada.")

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import calendarioIcono from "../assets/calendario-icono.webp";
 import {
   getCalendarioConfig,
   updateCalendarioConfig,
@@ -277,32 +278,13 @@ export default function Calendario() {
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "8px 4px 40px" }}>
       <div style={cabecera}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span
-            aria-hidden
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: "rgba(15,118,110,0.10)",
-              border: "1px solid rgba(15,118,110,0.20)",
-              flexShrink: 0,
-            }}
-          >
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="4.5" width="18" height="16.5" rx="3.2" fill="#0f766e" />
-              <path d="M3 7.7a3.2 3.2 0 0 1 3.2-3.2h11.6a3.2 3.2 0 0 1 3.2 3.2v2.3H3z" fill="#166534" />
-              <path d="M8 2.6v3.8M16 2.6v3.8" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" />
-              <circle cx="8" cy="14" r="1.35" fill="#ffffff" />
-              <circle cx="12" cy="14" r="1.35" fill="#ffffff" />
-              <circle cx="16" cy="14" r="1.35" fill="#ffffff" opacity="0.55" />
-              <circle cx="8" cy="17.8" r="1.35" fill="#ffffff" opacity="0.55" />
-              <circle cx="12" cy="17.8" r="1.35" fill="#ffffff" />
-              <circle cx="16" cy="17.8" r="1.35" fill="#ffffff" opacity="0.55" />
-            </svg>
-          </span>
+          <img
+            src={calendarioIcono}
+            alt="Calendario"
+            width={48}
+            height={48}
+            style={{ width: 48, height: 48, borderRadius: 12, flexShrink: 0, display: "block" }}
+          />
           <div>
             <div style={{ fontSize: 26, fontWeight: 900, color: "#0f172a" }}>Calendario</div>
             <div style={{ fontSize: 13.5, fontWeight: 600, color: "#64748b" }}>
@@ -429,10 +411,10 @@ export default function Calendario() {
                             <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>— {ev.created_by}</div>
                           )}
                         </div>
-                        {puedeEditar && (
+                        {esAdmin && (
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                            <button onClick={() => empezarEdicion(ev)} style={miniBtn} title="Editar">✎</button>
-                            <button onClick={() => eliminarEntrada(ev)} style={miniBtnDanger} title="Eliminar">🗑</button>
+                            <button onClick={() => empezarEdicion(ev)} style={miniBtn} title="Editar (solo administrador)">✎</button>
+                            <button onClick={() => eliminarEntrada(ev)} style={miniBtnDanger} title="Eliminar (solo administrador)">🗑</button>
                           </div>
                         )}
                       </div>
