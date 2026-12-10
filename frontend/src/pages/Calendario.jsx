@@ -413,8 +413,20 @@ export default function Calendario() {
                         </div>
                         {esAdmin && (
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                            <button onClick={() => empezarEdicion(ev)} style={miniBtn} title="Editar (solo administrador)">✎</button>
-                            <button onClick={() => eliminarEntrada(ev)} style={miniBtnDanger} title="Eliminar (solo administrador)">🗑</button>
+                            <button onClick={() => empezarEdicion(ev)} style={miniBtn} title="Editar (solo administrador)" aria-label="Editar entrada">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                                <path d="M4 20h4L18.5 9.5a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z" stroke="#0f766e" strokeWidth="1.8" strokeLinejoin="round" />
+                                <path d="M13.5 6.5l4 4" stroke="#0f766e" strokeWidth="1.8" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                            <button onClick={() => eliminarEntrada(ev)} style={miniBtnDanger} title="Eliminar (solo administrador)" aria-label="Eliminar entrada">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                                <path d="M4 7h16" stroke="#dc2626" strokeWidth="1.8" strokeLinecap="round" />
+                                <path d="M9 7V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5V7" stroke="#dc2626" strokeWidth="1.8" strokeLinecap="round" />
+                                <path d="M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7" stroke="#dc2626" strokeWidth="1.8" strokeLinejoin="round" />
+                                <path d="M10 11v6M14 11v6" stroke="#dc2626" strokeWidth="1.8" strokeLinecap="round" />
+                              </svg>
+                            </button>
                           </div>
                         )}
                       </div>
@@ -615,8 +627,8 @@ const ghostBtn = {
   padding: "9px 14px", borderRadius: 10, border: "1px solid rgba(15,23,42,0.15)",
   background: "#fff", color: "#334155", fontWeight: 800, fontSize: 13, cursor: "pointer",
 };
-const miniBtn = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(15,23,42,0.15)", background: "#fff", cursor: "pointer", fontSize: 13 };
-const miniBtnDanger = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(220,38,38,0.35)", background: "rgba(220,38,38,0.08)", cursor: "pointer", fontSize: 13 };
+const miniBtn = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(15,118,110,0.30)", background: "rgba(15,118,110,0.06)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
+const miniBtnDanger = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(220,38,38,0.30)", background: "rgba(220,38,38,0.06)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
 const chipFestivo = {
   display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999,
   background: "rgba(180,83,9,0.10)", border: "1px solid rgba(180,83,9,0.30)", color: "#92400e",
