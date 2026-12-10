@@ -1808,8 +1808,8 @@ export default function Productos() {
   }, [productos, q, categoriaSel, subcategoriaSel, soloConImagen, soloConStock, soloReservado, idsConImagen]);
 
   const rol = me?.rol || me?.role;
-  const esEmpresaExterna = rol === "empresa_externa";
-  const puedePedirMas = rol && rol !== "empresa_externa";
+  const esEmpresaExterna = rol === "empresa_externa" || rol === "ute_manager";
+  const puedePedirMas = rol && rol !== "empresa_externa" && rol !== "ute_manager";
   const puedeMarcarInterno = rol === "admin" || rol === "manager";
   const puedeGestionar = rol === "admin" || rol === "manager" || rol === "tecnico";
 

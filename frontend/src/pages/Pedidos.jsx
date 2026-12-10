@@ -3255,7 +3255,7 @@ export default function Pedidos() {
 
     const solicitante = solicitanteFromPedido(p);
     const soyYo = solicitante && me?.username && solicitante === me.username;
-    return role === "empresa_externa" && estado === "RESERVA" && soyYo;
+    return (role === "empresa_externa" || role === "ute_manager") && estado === "RESERVA" && soyYo;
   };
 
   // Editar (sin cancelar): además de lo que permite puedeEditarCancelar (pedidos
@@ -3383,7 +3383,7 @@ export default function Pedidos() {
 
   const pedidosFiltrados = useMemo(() => {
     const texto = textoFiltro.trim().toLowerCase();
-    const esEmpresaExterna = role === "empresa_externa";
+    const esEmpresaExterna = role === "empresa_externa" || role === "ute_manager";
 
     return pedidos
       .slice()
@@ -4019,7 +4019,7 @@ export default function Pedidos() {
         stockByProductSize={stockByProductSize}
         onSubmit={handleCreatePedidoFromModal}
         saving={savingNewPedido}
-        esEmpresaExterna={["empresa_externa", "manager", "admin"].includes(role)}
+        esEmpresaExterna={["empresa_externa", "ute_manager", "manager", "admin"].includes(role)}
         puedeBloquear={["manager", "admin"].includes(role)}
       />
 

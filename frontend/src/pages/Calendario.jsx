@@ -14,12 +14,24 @@ const MESES = [
 ];
 const DIAS_SEMANA = ["L", "M", "X", "J", "V", "S", "D"];
 
+// Franjas horarias en tramos de cuarto de hora (00, 15, 30, 45).
+const HORAS_SLOTS = (() => {
+  const out = [];
+  for (let h = 0; h < 24; h++) {
+    for (const m of [0, 15, 30, 45]) {
+      out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    }
+  }
+  return out;
+})();
+
 const ROLE_LABELS = {
   admin: "Administrador",
   manager: "Responsable",
   tecnico: "Técnico",
   gestor_vivero: "Gestor del vivero",
   empresa_externa: "Empresa externa",
+  ute_manager: "UTE Manager",
   proveedor: "Proveedor",
   observador: "Observador",
 };
@@ -425,11 +437,17 @@ export default function Calendario() {
                       <div style={{ display: "flex", gap: 10 }}>
                         <div style={{ flex: 1 }}>
                           <div style={labelMini}>Hora inicio</div>
-                          <input type="time" value={form.hora_inicio} onChange={(e) => setForm((f) => ({ ...f, hora_inicio: e.target.value }))} style={input} />
+                          <select value={form.hora_inicio} onChange={(e) => setForm((f) => ({ ...f, hora_inicio: e.target.value }))} style={input}>
+                            <option value="">—</option>
+                            {HORAS_SLOTS.map((h) => <option key={h} value={h}>{h}</option>)}
+                          </select>
                         </div>
                         <div style={{ flex: 1 }}>
                           <div style={labelMini}>Fin (estimada)</div>
-                          <input type="time" value={form.hora_fin} onChange={(e) => setForm((f) => ({ ...f, hora_fin: e.target.value }))} style={input} />
+                          <select value={form.hora_fin} onChange={(e) => setForm((f) => ({ ...f, hora_fin: e.target.value }))} style={input}>
+                            <option value="">—</option>
+                            {HORAS_SLOTS.map((h) => <option key={h} value={h}>{h}</option>)}
+                          </select>
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>

@@ -1732,7 +1732,7 @@ export default function Informes() {
   //   - empresa externa → solo "Movimientos externos".
   //   - técnico → "Distribución", "Inventario vivero" y "Existencias".
   //   - gestor_vivero, admin y manager → TODOS los informes.
-  const isEmpresaExterna = role === "empresa_externa";
+  const isEmpresaExterna = role === "empresa_externa" || role === "ute_manager";
   const isTecnico = role === "tecnico";
   const isGestorVivero = role === "gestor_vivero";
   const isAdmin = role === "admin";

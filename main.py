@@ -1385,7 +1385,7 @@ def _pedido_to_dict(
     # La empresa externa / UTE (y el proveedor) no deben ver el motivo de
     # denegación; solo los roles internos. Lo ocultamos en la serialización,
     # lo que afecta tanto a la interfaz como al PDF generado.
-    ocultar_motivo = role in ("empresa_externa", "proveedor")
+    ocultar_motivo = role in ("empresa_externa", "ute_manager", "proveedor")
 
     return {
         "id": getattr(pedido, "id", None),
@@ -1526,7 +1526,7 @@ def auth_me(current_user: Usuario = Depends(get_current_user)):
 @app.get("/productos")
 def get_productos(
     db: Session = Depends(get_db),
-    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     """
     Listado de productos con stock agregado y lotes vivos.
@@ -1543,7 +1543,7 @@ def get_productos(
 
     # ---------- 1. Productos ----------
     productos_q = db.query(Producto)
-    if rol_user == "empresa_externa":
+    if rol_user in ("empresa_externa", "ute_manager"):
         productos_q = productos_q.filter(
             or_(Producto.es_interno.is_(None), Producto.es_interno == False)
         )
@@ -1707,7 +1707,7 @@ def get_productos(
             "complemento_arbol": getattr(p, "complemento_arbol", None),
         }
 
-        if rol_user != "empresa_externa":
+        if rol_user not in ("empresa_externa", "ute_manager"):
             item["stock_minimo"] = p.stock_minimo
             item["es_interno"] = bool(getattr(p, "es_interno", False))
             _precio = getattr(p, "precio", None)
@@ -1898,7 +1898,7 @@ def actualizar_producto(
 def ficha_producto(
     producto_id: int,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     """Ficha de un producto: distribución del stock por zona/tamaño y su historial
     de movimientos. La empresa externa no ve ni distribución ni movimientos."""
@@ -1907,7 +1907,7 @@ def ficha_producto(
         raise HTTPException(status_code=404, detail="Producto no encontrado")
 
     rol = (current_user.rol or "").strip().lower()
-    if rol == "empresa_externa":
+    if rol in ("empresa_externa", "ute_manager"):
         return {"distribucion": [], "movimientos": []}
 
     # Distribución: inventario físico por zona + tamaño (suma), solo con cantidad > 0.
@@ -2162,7 +2162,7 @@ async def importar_productos(
 @app.get("/pedidos")
 def get_pedidos(
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero", "proveedor"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero", "proveedor"])),
 ):
     # Transiciona pedidos vencidos y repara los que ya están totalmente
     # servidos pero quedaron colgados en APROBADO_PARCIAL, antes de listar.
@@ -2185,7 +2185,7 @@ def get_pedidos(
     #      APROBADO_PARCIAL se incluye para no perder la esencia de la
     #      aprobación parcial: el proveedor puede servir los items ya
     #      aprobados aunque queden otros pendientes de decisión.
-    if rol == "empresa_externa":
+    if rol in ("empresa_externa", "ute_manager"):
         q = q.filter(
             or_(
                 # Caso 1: sus propios pedidos
@@ -2223,7 +2223,7 @@ def get_pedidos(
 def create_pedido(
     payload: PedidoCreate,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     if not payload.items or len(payload.items) == 0:
         raise HTTPException(status_code=400, detail="Debes añadir al menos una línea al pedido")
@@ -2236,7 +2236,7 @@ def create_pedido(
     # vivero (admin, manager, técnico, gestor_vivero). Empresa externa NO
     # puede generar pedidos de reposición: ella los recibe y los sirve.
     user_role = (current_user.rol or "").strip().lower()
-    if tipo_pedido == "reposicion" and user_role == "empresa_externa":
+    if tipo_pedido == "reposicion" and user_role in ("empresa_externa", "ute_manager"):
         raise HTTPException(
             status_code=403,
             detail="Las empresas externas no pueden crear pedidos de reposición.",
@@ -2362,7 +2362,7 @@ def update_pedido(
     pedido_id: int,
     payload: PedidoCreate,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     pedido = db.query(Pedido).filter(Pedido.id == pedido_id).first()
     if not pedido:
@@ -2492,7 +2492,7 @@ def update_pedido(
 def cancelar_pedido_endpoint(
     pedido_id: int,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     pedido = db.query(Pedido).filter(Pedido.id == pedido_id).first()
     if not pedido:
@@ -3096,7 +3096,7 @@ def cancelar_modificacion_pedido(
 def descargar_pedido_pdf(
     pedido_id: int,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "proveedor"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "ute_manager", "proveedor"])),
 ):
     """
     Devuelve el PDF imprimible del pedido.
@@ -3132,7 +3132,7 @@ def descargar_pedido_pdf(
     rol = (current_user.rol or "").strip().lower()
 
     # Empresa externa: only their own pedidos, or public reposiciones.
-    if rol == "empresa_externa":
+    if rol in ("empresa_externa", "ute_manager"):
         tipo = (pedido.tipo or "").strip().lower()
         es_reposicion_publica = tipo == "reposicion" and (
             estado in SERVICEABLE_STATES or has_approved
@@ -3170,7 +3170,7 @@ def descargar_pedido_pdf(
 def get_lotes_disponibles(
     producto_id: int,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     rows = (
         db.query(InventarioLote, Lote)
@@ -3976,7 +3976,7 @@ def aceptar_pedido(
 @app.get("/movimientos")
 def listar_movimientos(
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "tecnico", "manager", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "tecnico", "manager", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     rows = (
         db.query(Movimiento, Producto)
@@ -4155,7 +4155,7 @@ def dashboard_estadisticas(
 def get_lote(
     uuid_lote: str,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "tecnico", "manager", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "tecnico", "manager", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     lote = db.query(Lote).filter(Lote.uuid_lote == uuid_lote).first()
 
@@ -4483,7 +4483,7 @@ def reporte_movimientos_externos(
     categoria: str | None = None,
     subcategoria: str | None = None,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     q = (
         db.query(Movimiento, Producto)
@@ -4738,7 +4738,7 @@ def marcar_zona_interna(
 # =============================
 # GESTIÓN DE USUARIOS (ADMIN)
 # =============================
-ALLOWED_ROLES = {"admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "proveedor", "observador"}
+ALLOWED_ROLES = {"admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "ute_manager", "proveedor", "observador"}
 ALLOWED_STATUSES_FOR_UPDATE = {"activo", "inactivo", "bloqueado", "pendiente"}
 
 
@@ -5321,7 +5321,7 @@ def put_zonas_config(
 # =============================
 # CALENDARIO (agenda compartida)
 # =============================
-_ROLES_VALIDOS_CAL = ["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "proveedor", "observador"]
+_ROLES_VALIDOS_CAL = ["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "ute_manager", "proveedor", "observador"]
 
 
 def _csv_a_roles(csv: str) -> list[str]:
@@ -5344,8 +5344,8 @@ def _get_calendario_config(db: Session) -> CalendarioConfig:
     if cfg is None:
         # Por defecto: ven los roles operativos; editan admin y manager.
         cfg = CalendarioConfig(
-            roles_ver="admin,manager,tecnico,gestor_vivero,observador",
-            roles_editar="admin,manager",
+            roles_ver="admin,manager,tecnico,gestor_vivero,observador,empresa_externa,ute_manager",
+            roles_editar="admin,manager,ute_manager",
         )
         db.add(cfg)
         db.commit()
@@ -5383,11 +5383,12 @@ def _validar_hora(valor):
     try:
         hh, mm = v.split(":")
         hh_i, mm_i = int(hh), int(mm)
-        if 0 <= hh_i <= 23 and 0 <= mm_i <= 59:
+        # Minutos solo en tramos de cuarto de hora.
+        if 0 <= hh_i <= 23 and mm_i in (0, 15, 30, 45):
             return f"{hh_i:02d}:{mm_i:02d}"
     except (ValueError, AttributeError):
         pass
-    raise HTTPException(status_code=400, detail=f"Hora inválida: {valor}")
+    raise HTTPException(status_code=400, detail=f"Hora inválida (usa minutos 00, 15, 30 o 45): {valor}")
 
 
 class CalendarioConfigIn(BaseModel):
@@ -5827,7 +5828,7 @@ async def create_pedido_con_fichas(
     payload: str = Form(...),
     fichas: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "gestor_vivero"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     """Crea un pedido de salida que puede incluir fitosanitarios con ficha. Los
     ficheros `fichas` van en el mismo orden que las líneas fitosanitarias del
@@ -6031,14 +6032,14 @@ def aplicar_pedido(
 def descargar_ficha_pedido(
     item_id: int,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa"])),
+    current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "gestor_vivero", "empresa_externa", "ute_manager"])),
 ):
     """Descarga la ficha de tratamiento adjunta a una línea de pedido."""
     item = db.query(PedidoItem).filter(PedidoItem.id == item_id).first()
     if not item or not item.ficha_datos:
         raise HTTPException(status_code=404, detail="Ficha no encontrada.")
     rol = (current_user.rol or "").strip().lower()
-    if rol == "empresa_externa":
+    if rol in ("empresa_externa", "ute_manager"):
         ped = getattr(item, "pedido", None)
         if not ped or (ped.solicitante_username or "") != (current_user.username or ""):
             raise HTTPException(status_code=403, detail="No tienes acceso a esta ficha.")

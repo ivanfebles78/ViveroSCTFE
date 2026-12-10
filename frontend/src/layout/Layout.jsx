@@ -98,7 +98,7 @@ function computeBadgeCounts(role, pedidos, seenMap, username) {
       );
       return servida < cant;
     }).length;
-  } else if (r === "empresa_externa") {
+  } else if (r === "empresa_externa" || r === "ute_manager") {
     // Empresa externa: solo le interesan sus propios pedidos decididos
     // que NO ha "visto" todavía (cambio de estado desde la última vista).
     counts["/pedidos"] = pedidos.filter((p) => {
@@ -205,7 +205,7 @@ function getVisibleNavItems(role) {
     );
   }
 
-  if (role === "empresa_externa") {
+  if (role === "empresa_externa" || role === "ute_manager") {
     return NAV_ITEMS.filter((i) =>
       ["/productos", "/pedidos", "/informes"].includes(i.to)
     );
@@ -231,7 +231,7 @@ function getDefaultRouteForRole(role) {
   if (role === "tecnico") return "/dashboard";
   if (role === "manager") return "/dashboard";
   if (role === "gestor_vivero") return "/dashboard";
-  if (role === "empresa_externa") return "/productos";
+  if (role === "empresa_externa" || role === "ute_manager") return "/productos";
   if (role === "proveedor") return "/pedidos";
   if (role === "observador") return "/dashboard";
   return "/dashboard";
@@ -314,7 +314,7 @@ function isPathAllowedForRole(pathname, role) {
     ].includes(pathname);
   }
 
-  if (role === "empresa_externa") {
+  if (role === "empresa_externa" || role === "ute_manager") {
     return ["/productos", "/pedidos", "/informes"].includes(pathname);
   }
 
@@ -1530,7 +1530,7 @@ export default function Layout() {
   }, []);
 
   const rolActual = (me?.rol || me?.role || "").trim().toLowerCase();
-  const esEmpresaExternaRol = rolActual === "empresa_externa";
+  const esEmpresaExternaRol = rolActual === "empresa_externa" || rolActual === "ute_manager";
 
   // Recarga los datos que alimentan los badges del menú (pedidos y, para roles
   // internos, productos). Reutilizable: al cambiar de ruta, al enfocar la
@@ -1678,7 +1678,7 @@ export default function Layout() {
     };
   }, [userRole]);
   const sidebarWidth = 220;
-  const canSeeNotifications = userRole && userRole !== "empresa_externa";
+  const canSeeNotifications = userRole && userRole !== "empresa_externa" && userRole !== "ute_manager";
   const hasUnreadNotifications = canSeeNotifications && unreadNotifications.length > 0;
 
   useEffect(() => {
