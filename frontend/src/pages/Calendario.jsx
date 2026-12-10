@@ -291,12 +291,16 @@ export default function Calendario() {
               flexShrink: 0,
             }}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="4.5" width="18" height="16" rx="2.5" stroke="#0f766e" strokeWidth="1.8" />
-              <path d="M3 9h18" stroke="#0f766e" strokeWidth="1.8" />
-              <path d="M8 2.5v4M16 2.5v4" stroke="#0f766e" strokeWidth="1.8" strokeLinecap="round" />
-              <rect x="6.5" y="12" width="3" height="3" rx="0.6" fill="#0f766e" />
-              <rect x="14.5" y="12" width="3" height="3" rx="0.6" fill="#0f766e" opacity="0.5" />
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="4.5" width="18" height="16.5" rx="3.2" fill="#0f766e" />
+              <path d="M3 7.7a3.2 3.2 0 0 1 3.2-3.2h11.6a3.2 3.2 0 0 1 3.2 3.2v2.3H3z" fill="#166534" />
+              <path d="M8 2.6v3.8M16 2.6v3.8" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" />
+              <circle cx="8" cy="14" r="1.35" fill="#ffffff" />
+              <circle cx="12" cy="14" r="1.35" fill="#ffffff" />
+              <circle cx="16" cy="14" r="1.35" fill="#ffffff" opacity="0.55" />
+              <circle cx="8" cy="17.8" r="1.35" fill="#ffffff" opacity="0.55" />
+              <circle cx="12" cy="17.8" r="1.35" fill="#ffffff" />
+              <circle cx="16" cy="17.8" r="1.35" fill="#ffffff" opacity="0.55" />
             </svg>
           </span>
           <div>
