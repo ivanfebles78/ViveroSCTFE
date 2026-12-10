@@ -9,6 +9,7 @@ import Movimientos from "./pages/Movimientos";
 import Pedidos from "./pages/Pedidos";
 import Aprobaciones from "./pages/Aprobaciones";
 import Informes from "./pages/Informes";
+import Calendario from "./pages/Calendario";
 import Lotetracking from "./pages/Lotetracking";
 import ViveroPage from "./pages/ViveroPage";
 import AdminUsuarios from "./pages/AdminUsuarios";// force rebuild
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/aprobaciones" element={<Aprobaciones />} />
             <Route path="/informes" element={<Informes />} />
+			<Route path="/calendario" element={<Calendario />} />
 			<Route path="/lotes" element={<Lotetracking />} />
 			<Route path="/vivero" element={<ViveroPage />} />
 			<Route path="/admin/usuarios" element={<AdminUsuarios />} />

@@ -91,6 +91,8 @@ def _ensure_schema() -> None:
         "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_nombre VARCHAR(255)",
         "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_tipo VARCHAR(150)",
         "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_datos BYTEA",
+        # Lista de festivos del calendario (la tabla puede existir ya sin esta columna).
+        "ALTER TABLE calendario_config ADD COLUMN IF NOT EXISTS festivos TEXT NOT NULL DEFAULT ''",
     ]
     # IMPORTANTE: cada sentencia en SU PROPIA transacción. Si todas comparten
     # una, un fallo en PostgreSQL aborta la transacción entera y NINGUNA columna
@@ -5326,6 +5328,17 @@ def _csv_a_roles(csv: str) -> list[str]:
     return [r.strip().lower() for r in (csv or "").split(",") if r.strip()]
 
 
+def _csv_a_fechas(csv: str) -> list[str]:
+    return [r.strip() for r in (csv or "").split(",") if r.strip()]
+
+
+def _es_dia_no_laborable(fecha, cfg: "CalendarioConfig") -> bool:
+    """True si la fecha es fin de semana (sábado/domingo) o festivo configurado."""
+    if fecha.weekday() >= 5:  # 5=sábado, 6=domingo
+        return True
+    return fecha.isoformat() in set(_csv_a_fechas(getattr(cfg, "festivos", "") or ""))
+
+
 def _get_calendario_config(db: Session) -> CalendarioConfig:
     cfg = db.query(CalendarioConfig).order_by(CalendarioConfig.id.asc()).first()
     if cfg is None:
@@ -5380,6 +5393,7 @@ def _validar_hora(valor):
 class CalendarioConfigIn(BaseModel):
     roles_ver: List[str] = []
     roles_editar: List[str] = []
+    festivos: List[str] = []
 
 
 class EventoCalendarioIn(BaseModel):
@@ -5400,6 +5414,7 @@ def get_calendario_config(
     return {
         "roles_ver": _csv_a_roles(cfg.roles_ver),
         "roles_editar": _csv_a_roles(cfg.roles_editar),
+        "festivos": _csv_a_fechas(cfg.festivos),
         "puede_ver": _puede_ver_calendario(cfg, current_user),
         "puede_editar": _puede_editar_calendario(cfg, current_user),
         "es_admin": (current_user.rol or "").strip().lower() == "admin",
@@ -5424,14 +5439,30 @@ def put_calendario_config(
                 vistos.append(r)
         return ",".join(vistos)
 
+    def _limpiar_festivos(fechas):
+        vistos = []
+        for x in (fechas or []):
+            s = str(x).strip()
+            if not s:
+                continue
+            try:
+                iso = date.fromisoformat(s).isoformat()
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Festivo con fecha inválida: {x}")
+            if iso not in vistos:
+                vistos.append(iso)
+        return ",".join(sorted(vistos))
+
     cfg.roles_ver = _limpiar(payload.roles_ver)
     cfg.roles_editar = _limpiar(payload.roles_editar)
+    cfg.festivos = _limpiar_festivos(payload.festivos)
     cfg.updated_by = current_user.username
     db.commit()
     db.refresh(cfg)
     return {
         "roles_ver": _csv_a_roles(cfg.roles_ver),
         "roles_editar": _csv_a_roles(cfg.roles_editar),
+        "festivos": _csv_a_fechas(cfg.festivos),
     }
 
 
@@ -5473,6 +5504,8 @@ def crear_calendario_evento(
         fecha = date.fromisoformat((payload.fecha or "").strip())
     except ValueError:
         raise HTTPException(status_code=400, detail="Fecha inválida.")
+    if _es_dia_no_laborable(fecha, cfg):
+        raise HTTPException(status_code=400, detail="No se pueden fijar entradas en días no laborables (fines de semana o festivos).")
     ev = EventoCalendario(
         titulo=titulo[:200],
         descripcion=(payload.descripcion or "").strip() or None,
@@ -5504,9 +5537,12 @@ def actualizar_calendario_evento(
     if not titulo:
         raise HTTPException(status_code=400, detail="El título es obligatorio.")
     try:
-        ev.fecha = date.fromisoformat((payload.fecha or "").strip())
+        nueva_fecha = date.fromisoformat((payload.fecha or "").strip())
     except ValueError:
         raise HTTPException(status_code=400, detail="Fecha inválida.")
+    if _es_dia_no_laborable(nueva_fecha, cfg):
+        raise HTTPException(status_code=400, detail="No se pueden fijar entradas en días no laborables (fines de semana o festivos).")
+    ev.fecha = nueva_fecha
     ev.titulo = titulo[:200]
     ev.descripcion = (payload.descripcion or "").strip() or None
     ev.hora_inicio = _validar_hora(payload.hora_inicio)

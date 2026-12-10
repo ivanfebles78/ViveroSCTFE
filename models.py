@@ -445,6 +445,9 @@ class CalendarioConfig(Base):
     # siempre puede ver y editar, esté o no en la lista.
     roles_ver = Column(Text, nullable=False, default="")
     roles_editar = Column(Text, nullable=False, default="")
+    # Fechas festivas (CSV de ISO "YYYY-MM-DD") en las que no se pueden fijar
+    # entradas. Los fines de semana se bloquean siempre, aparte de esta lista.
+    festivos = Column(Text, nullable=False, default="")
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     updated_by = Column(String(150), nullable=True)
 
