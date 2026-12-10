@@ -273,7 +273,28 @@ export default function Calendario() {
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "8px 4px 40px" }}>
       <div style={cabecera}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 28 }}>📅</span>
+          <span
+            aria-hidden
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: "rgba(15,118,110,0.10)",
+              border: "1px solid rgba(15,118,110,0.20)",
+              flexShrink: 0,
+            }}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="4.5" width="18" height="16" rx="2.5" stroke="#0f766e" strokeWidth="1.8" />
+              <path d="M3 9h18" stroke="#0f766e" strokeWidth="1.8" />
+              <path d="M8 2.5v4M16 2.5v4" stroke="#0f766e" strokeWidth="1.8" strokeLinecap="round" />
+              <rect x="6.5" y="12" width="3" height="3" rx="0.6" fill="#0f766e" />
+              <rect x="14.5" y="12" width="3" height="3" rx="0.6" fill="#0f766e" opacity="0.5" />
+            </svg>
+          </span>
           <div>
             <div style={{ fontSize: 26, fontWeight: 900, color: "#0f172a" }}>Calendario</div>
             <div style={{ fontSize: 13.5, fontWeight: 600, color: "#64748b" }}>
