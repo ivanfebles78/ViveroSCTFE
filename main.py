@@ -2752,6 +2752,81 @@ def reabrir_pedido(
     return _pedido_to_dict(pedido)
 
 
+@app.post("/pedidos/{pedido_id}/revertir-servido", response_model=PedidoOut)
+def revertir_servido_pedido(
+    pedido_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles(["admin"])),
+):
+    """SOLO admin: deshace un pedido marcado como SERVIDO por error. Repone al
+    stock lo que salió, borra los movimientos de servicio (y su detalle por lote),
+    pone a 0 lo servido y deja el pedido en CADUCADO. No se permite si el pedido
+    tiene devoluciones registradas (caso que debe revisarse a mano)."""
+    pedido = db.query(Pedido).filter(Pedido.id == pedido_id).first()
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado.")
+
+    estado = (pedido.estado or "").upper()
+    if estado not in ("SERVIDO", "APROBADO_PARCIAL"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Solo se puede revertir un pedido servido (estado actual: {estado}).",
+        )
+
+    movs = db.query(Movimiento).filter(Movimiento.pedido_id == pedido_id).all()
+    if any(bool(getattr(m, "es_devolucion_pedido", False)) for m in movs):
+        raise HTTPException(
+            status_code=400,
+            detail="El pedido tiene devoluciones registradas. Revísalo manualmente antes de revertir.",
+        )
+
+    # Movimientos de servicio = salidas con origen en el vivero (no devoluciones).
+    serve_movs = [
+        m for m in movs
+        if (m.origen_tipo or "").strip().lower() == "vivero"
+        and not bool(getattr(m, "es_devolucion_pedido", False))
+    ]
+    if not serve_movs:
+        raise HTTPException(status_code=400, detail="El pedido no tiene movimientos de servicio que revertir.")
+
+    for mov in serve_movs:
+        detalles = db.query(MovimientoLoteDetalle).filter(
+            MovimientoLoteDetalle.movimiento_id == mov.id
+        ).all()
+        if detalles:
+            for d in detalles:
+                _reponer_stock_producto(
+                    db,
+                    d.producto_id,
+                    float(getattr(d, "cantidad", 0) or 0),
+                    uuids_hint=[getattr(d, "uuid_lote", None)],
+                )
+            for d in detalles:
+                db.delete(d)
+        else:
+            # Datos antiguos sin detalle por lote: repone con los datos del movimiento.
+            hints = [u.strip() for u in str(getattr(mov, "uuid_lote", "") or "").split(",") if u.strip()]
+            _reponer_stock_producto(db, mov.producto_id, float(getattr(mov, "cantidad", 0) or 0), uuids_hint=hints)
+        db.delete(mov)
+
+    # Resetea lo servido en todas las líneas.
+    for it in (pedido.items or []):
+        it.cantidad_servida = 0
+        if hasattr(it, "cantidad_devuelta"):
+            it.cantidad_devuelta = 0
+
+    # Deja el pedido como CADUCADO y con caducidad en el pasado para que sea coherente.
+    pedido.estado = "CADUCADO"
+    pedido.served_at = None
+    pedido.served_by = None
+    if hasattr(pedido, "fecha_caducidad"):
+        pedido.fecha_caducidad = date.today() - timedelta(days=1)
+
+    db.commit()
+    db.refresh(pedido)
+    return _pedido_to_dict(pedido)
+
+
 @app.post("/pedidos/{pedido_id}/decidir", response_model=PedidoOut)
 def decidir_pedido(
     pedido_id: int,

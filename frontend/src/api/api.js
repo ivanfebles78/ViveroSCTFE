@@ -309,6 +309,11 @@ export const reabrirPedido = async (id) => {
   return data;
 };
 
+export const revertirServidoPedido = async (id) => {
+  const { data } = await api.post(`/pedidos/${id}/revertir-servido`);
+  return data;
+};
+
 // Atomic per-item decision: payload = { approved_item_ids, denied_item_ids,
 // motivo_denegacion? }.  The union of both id lists must cover ALL items
 // currently in RESERVA — the backend rejects partial decisions.

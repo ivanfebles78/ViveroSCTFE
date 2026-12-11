@@ -19,6 +19,7 @@ import {
   updatePedido,
   cancelarPedido,
   eliminarPedido,
+  revertirServidoPedido,
   descargarPedidoPdf,
   devolverPedido,
   getZonasConfig,
@@ -3289,6 +3290,23 @@ export default function Pedidos() {
     }
   };
 
+  // Revertir servido (solo admin): deshace un pedido marcado SERVIDO por error.
+  const onRevertirServido = async (p) => {
+    if (!window.confirm(
+      `¿Revertir el pedido #${p.id}?\n\nSe devolverá al stock lo que salió, se borrarán los movimientos de servicio y el pedido pasará a CADUCADO. Úsalo solo si se marcó como servido por error.`
+    )) return;
+    try {
+      await revertirServidoPedido(p.id);
+      await refrescar();
+      showTimedMessage(`Pedido #${p.id} revertido a caducado y stock repuesto.`, "success");
+    } catch (e) {
+      showTimedMessage(
+        e?.response?.data?.detail || e?.message || "Error al revertir el pedido",
+        "error"
+      );
+    }
+  };
+
   // Eliminación total (solo admin): borra el pedido y sus dependencias.
   const onEliminar = async (p) => {
     if (!window.confirm(`¿Eliminar DEFINITIVAMENTE el pedido #${p.id}? Se borrarán sus líneas, movimientos y solicitudes de modificación. Esta acción no se puede deshacer.`)) return;
@@ -3837,6 +3855,16 @@ export default function Pedidos() {
                                 </button>
                               )}
                             </>
+                          ) : null}
+
+                          {isAdmin && editingId !== p.id && ["SERVIDO", "APROBADO_PARCIAL"].includes(estadoNormalizado(p?.estado)) ? (
+                            <button
+                              onClick={() => onRevertirServido(p)}
+                              title="Revertir un pedido marcado como servido por error: repone stock y lo deja en caducado (solo admin)"
+                              style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(180,83,9,0.55)", background: "#b45309", color: "#fff", fontWeight: 900, cursor: "pointer" }}
+                            >
+                              Revertir servido
+                            </button>
                           ) : null}
 
                           {isAdmin && editingId !== p.id ? (
