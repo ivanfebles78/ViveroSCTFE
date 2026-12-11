@@ -5589,9 +5589,14 @@ _BACKUP_MODELS = [
     InventarioLote,
     Pedido,
     PedidoItem,
+    PedidoModificacion,
+    PedidoModificacionItem,
     Movimiento,
     MovimientoLoteDetalle,
     AccountToken,
+    ConexionUsuario,
+    CalendarioConfig,
+    EventoCalendario,
 ]
 
 
