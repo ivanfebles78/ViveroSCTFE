@@ -373,7 +373,7 @@ function coverPage() {
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({ text: "─── ", size: 28, color: COLORS.primary }),
-        new TextRun({ text: "Versión 1.5", size: 24, bold: true, color: COLORS.primary }),
+        new TextRun({ text: "Versión 1.6", size: 24, bold: true, color: COLORS.primary }),
         new TextRun({ text: " ───", size: 28, color: COLORS.primary }),
       ],
       spacing: { before: 400, after: 120 },
@@ -463,8 +463,15 @@ function introduccion() {
       "Si lees este documento en Word o en PDF, los títulos del índice son enlaces clicables. Mantén pulsada la tecla Ctrl y haz clic en cualquier entrada para saltar a la sección correspondiente.",
     ]),
     spacer(160),
-    h2("Novedades de las versiones 1.1 a 1.5"),
+    h2("Novedades de las versiones 1.1 a 1.6"),
     p("Esta edición recoge las funcionalidades incorporadas al sistema desde la primera versión. Encontrarás cada una explicada en su módulo, marcada con un cuadro morado ✨ NOVEDAD."),
+    novedad("Nuevo en la versión 1.6", [
+      "• Calendario: aviso de novedades en el menú (círculo rojo con las entradas sin ver), horario laboral 07:00–19:00 para las entradas, y festivos organizados por año (sección 4.14).",
+      "• Calendario: modificar o eliminar una entrada ya existente queda reservado al administrador; crear nuevas sigue permitido a los roles con permiso de edición (sección 4.14).",
+      "• Informe “Movimientos externos”: nuevo botón “Resumen por especie” con el total de salidas por producto, desglose por destino y vista en tabla o gráfico (sección 4.9).",
+      "• Pedidos: el administrador puede editar un pedido ya aprobado; el editor conserva el destino de cada línea y permite elegir un destino existente o crear uno nuevo al añadir productos; se admiten cantidades decimales (sección 4.4).",
+      "• Movimientos: nuevo filtro por usuario (quién registró el movimiento) en el listado (sección 4.3).",
+    ]),
     novedad("Nuevo en la versión 1.5", [
       "• Nuevo módulo Calendario: agenda compartida con vista mensual y entradas por día (título, descripción, fecha, hora de inicio y fin estimada en tramos de 15 minutos), con navegación entre meses (sección 4.14).",
       "• No se pueden fijar entradas en días no laborables: fines de semana (siempre) ni festivos; el administrador define la lista de festivos y qué roles pueden ver/editar el calendario (sección 4.14).",
@@ -1375,7 +1382,7 @@ function moduloInformes() {
     ]),
     bulletRich([
       bold("Movimientos externos: "),
-      text("salidas a destinos fuera del vivero, filtrables por fecha y destino."),
+      text("salidas a destinos fuera del vivero, filtrables por fecha y destino. Incluye el botón “Resumen por especie”: total de salidas por producto, con desglose por destino y vista en tabla o en gráfico de barras."),
     ]),
     bulletRich([
       bold("Préstamos activos: "),
@@ -1420,6 +1427,10 @@ function moduloCalendario() {
       "El Calendario es una agenda compartida del vivero. Se abre desde la opción “Calendario” del menú de la izquierda y ocupa toda la parte derecha de la pantalla. La opción solo aparece si tu rol tiene permiso para verlo (lo define el administrador)."
     ),
     spacer(120),
+    p(
+      "En el menú, junto a “Calendario”, aparece un círculo rojo con un número cuando hay entradas nuevas que todavía no has visto (igual que en Pedidos o Aprobaciones). Al abrir el calendario, esas entradas se marcan como vistas y el aviso desaparece."
+    ),
+    spacer(120),
     h3("Vista mensual"),
     bullet("Muestra el mes completo, con el día de hoy resaltado."),
     bullet("Cambia de mes con las flechas ‹ y › de la parte superior; el botón “Hoy” vuelve al mes actual."),
@@ -1430,22 +1441,22 @@ function moduloCalendario() {
     numbered("Pulsa un día laborable del calendario."),
     numbered("En el panel de la derecha, rellena el título (obligatorio) y, si quieres, una descripción."),
     numbered("La fecha es la del día que has seleccionado."),
-    numbered("Elige la hora de inicio y la hora de finalización (estimada). Las horas se eligen en tramos de cuarto de hora: 00, 15, 30 y 45."),
+    numbered("Elige la hora de inicio y la hora de finalización (estimada). Solo se permiten horas dentro del horario laboral, de 07:00 a 19:00, en tramos de cuarto de hora (00, 15, 30 y 45)."),
     numbered("Pulsa “Añadir entrada”. Aparecerá en la lista del día."),
     spacer(120),
     p(
-      "Cada entrada se puede editar (✎) o eliminar (🗑) si tu rol tiene permiso de edición. Las entradas son compartidas: las ven todos los roles con permiso de ver."
+      "Las entradas son compartidas: las ven todos los roles con permiso de ver. Crear nuevas entradas lo puede hacer cualquier rol con permiso de edición, pero MODIFICAR o ELIMINAR una entrada ya existente (botones ✎ y 🗑) queda reservado al administrador."
     ),
     spacer(120),
-    novedad("Nuevo en la versión 1.5", [
-      "• Nuevo módulo Calendario: agenda compartida con vista mensual, entradas por día (título, descripción, fecha, hora de inicio y fin estimada en tramos de 15 minutos) y navegación entre meses.",
-      "• No se pueden fijar entradas en días no laborables: los fines de semana se bloquean siempre y el administrador define la lista de festivos.",
-      "• El administrador decide qué roles pueden VER y qué roles pueden EDITAR el calendario (el administrador siempre puede).",
-      "• Nuevo rol “UTE Manager”: tiene los mismos permisos que la empresa externa y, además, puede editar el calendario. La empresa externa solo puede verlo.",
+    novedad("Nuevo en la versión 1.6", [
+      "• Aviso de novedades: el menú marca con un círculo rojo las entradas del calendario que aún no has visto; desaparece al abrir el calendario.",
+      "• Las entradas solo pueden fijarse en horario laboral, de 07:00 a 19:00.",
+      "• Modificar o eliminar una entrada ya existente queda reservado al administrador (crear nuevas sigue permitido a los roles con permiso de edición).",
+      "• Los festivos se gestionan ahora por año, con un navegador ‹ año › para definirlos y revisarlos año a año.",
     ]),
     spacer(160),
     info("Permisos y festivos (solo administrador)", [
-      "Con el botón “⚙ Permisos y festivos” (arriba a la derecha de la página) el administrador marca, por cada rol, si puede Ver y/o Editar el calendario, y gestiona la lista de festivos (añadir o quitar fechas). Los fines de semana se bloquean siempre, aparte de los festivos.",
+      "Con el botón “⚙ Permisos y festivos” (arriba a la derecha de la página) el administrador marca, por cada rol, si puede Ver y/o Editar el calendario, y gestiona la lista de festivos. Los festivos se organizan por año: usa las flechas ‹ y › para cambiar de año; cada año muestra sus propios festivos y, al añadir uno, la vista salta a su año. Los fines de semana se bloquean siempre, aparte de los festivos.",
     ]),
     spacer(160),
     imagePlaceholder(
@@ -1904,7 +1915,7 @@ const doc = new Document({
           children: [
             new Paragraph({
               children: [
-                new TextRun({ text: "Versión 1.5", size: 18, color: COLORS.textMuted }),
+                new TextRun({ text: "Versión 1.6", size: 18, color: COLORS.textMuted }),
                 new TextRun({ text: "\t" }),
                 new TextRun({ text: "Página ", size: 18, color: COLORS.textMuted }),
                 new TextRun({ children: [PageNumber.CURRENT], size: 18, color: COLORS.textMuted }),
