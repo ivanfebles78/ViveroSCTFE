@@ -332,8 +332,12 @@ export default function Calendario() {
           <div style={{ ...tarjeta, flex: "2 1 520px", minWidth: 320 }}>
             <div style={navMes}>
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => cambiarMes(-1)} style={navBtn} title="Mes anterior">‹</button>
-                <button onClick={() => cambiarMes(1)} style={navBtn} title="Mes siguiente">›</button>
+                <button onClick={() => cambiarMes(-1)} style={navBtn} title="Mes anterior" aria-label="Mes anterior">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                <button onClick={() => cambiarMes(1)} style={navBtn} title="Mes siguiente" aria-label="Mes siguiente">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
                 <button onClick={irHoy} style={ghostBtn}>Hoy</button>
               </div>
               <div style={{ fontWeight: 900, fontSize: 18, color: "#0f172a" }}>
@@ -554,11 +558,15 @@ function PermisosPanel({
 
           {/* Navegador por año */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
-            <button type="button" onClick={() => setAnioSel((y) => y - 1)} style={navBtnSm} title="Año anterior">‹</button>
+            <button type="button" onClick={() => setAnioSel((y) => y - 1)} style={navBtnSm} title="Año anterior" aria-label="Año anterior">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
             <div style={{ fontWeight: 900, color: "#0f172a", fontSize: 15 }}>
               {anioSel} <span style={{ fontWeight: 700, color: "#64748b", fontSize: 12.5 }}>({festivosDelAnio.length})</span>
             </div>
-            <button type="button" onClick={() => setAnioSel((y) => y + 1)} style={navBtnSm} title="Año siguiente">›</button>
+            <button type="button" onClick={() => setAnioSel((y) => y + 1)} style={navBtnSm} title="Año siguiente" aria-label="Año siguiente">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
           </div>
 
           {festivosDelAnio.length === 0 ? (
@@ -598,7 +606,8 @@ const cabecera = {
 const navMes = { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 12 };
 const navBtn = {
   width: 38, height: 38, borderRadius: 10, border: "1px solid rgba(15,23,42,0.15)",
-  background: "#fff", color: "#0f172a", fontWeight: 900, fontSize: 20, cursor: "pointer",
+  background: "#fff", color: "#0f766e", cursor: "pointer", padding: 0,
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
 };
 const grid7 = { display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 };
 const cabeceraDia = { textAlign: "center", fontWeight: 900, fontSize: 12, padding: "4px 0" };
@@ -650,8 +659,8 @@ const miniBtn = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgb
 const miniBtnDanger = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(220,38,38,0.30)", background: "rgba(220,38,38,0.06)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
 const navBtnSm = {
   width: 32, height: 32, borderRadius: 8, border: "1px solid rgba(15,23,42,0.15)",
-  background: "#fff", color: "#0f172a", fontWeight: 900, fontSize: 17, cursor: "pointer",
-  lineHeight: 1,
+  background: "#fff", color: "#0f766e", cursor: "pointer", padding: 0,
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
 };
 const chipFestivo = {
   display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999,
