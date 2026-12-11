@@ -502,6 +502,15 @@ function PermisosPanel({
   festivos, nuevoFestivo, setNuevoFestivo, onAddFestivo, onRemoveFestivo, fmtFestivo,
   onGuardar, onCancelar, guardando,
 }) {
+  const [anioSel, setAnioSel] = useState(() => new Date().getFullYear());
+  const festivosDelAnio = festivos
+    .filter((f) => f.startsWith(`${anioSel}-`))
+    .sort();
+  const handleAddFestivo = () => {
+    const y = Number((nuevoFestivo || "").slice(0, 4));
+    onAddFestivo();
+    if (y) setAnioSel(y);
+  };
   return (
     <div>
       <div style={{ fontWeight: 900, color: "#0f172a", fontSize: 16, marginBottom: 6 }}>Permisos y festivos</div>
@@ -538,15 +547,25 @@ function PermisosPanel({
         {/* Festivos */}
         <div style={{ flex: "1 1 280px", minWidth: 260 }}>
           <div style={{ fontWeight: 900, color: "#0f172a", marginBottom: 8 }}>Festivos</div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             <input type="date" value={nuevoFestivo} onChange={(e) => setNuevoFestivo(e.target.value)} style={{ ...input, marginBottom: 0 }} />
-            <button onClick={onAddFestivo} style={primaryBtn}>Añadir</button>
+            <button onClick={handleAddFestivo} style={primaryBtn}>Añadir</button>
           </div>
-          {festivos.length === 0 ? (
-            <div style={{ color: "#94a3b8", fontWeight: 700, fontSize: 13 }}>Sin festivos definidos.</div>
+
+          {/* Navegador por año */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+            <button type="button" onClick={() => setAnioSel((y) => y - 1)} style={navBtnSm} title="Año anterior">‹</button>
+            <div style={{ fontWeight: 900, color: "#0f172a", fontSize: 15 }}>
+              {anioSel} <span style={{ fontWeight: 700, color: "#64748b", fontSize: 12.5 }}>({festivosDelAnio.length})</span>
+            </div>
+            <button type="button" onClick={() => setAnioSel((y) => y + 1)} style={navBtnSm} title="Año siguiente">›</button>
+          </div>
+
+          {festivosDelAnio.length === 0 ? (
+            <div style={{ color: "#94a3b8", fontWeight: 700, fontSize: 13 }}>Sin festivos en {anioSel}.</div>
           ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {festivos.map((f) => (
+              {festivosDelAnio.map((f) => (
                 <span key={f} style={chipFestivo}>
                   {fmtFestivo(f)}
                   <button onClick={() => onRemoveFestivo(f)} style={chipX} title="Quitar">✕</button>
@@ -629,6 +648,11 @@ const ghostBtn = {
 };
 const miniBtn = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(15,118,110,0.30)", background: "rgba(15,118,110,0.06)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
 const miniBtnDanger = { width: 30, height: 28, borderRadius: 8, border: "1px solid rgba(220,38,38,0.30)", background: "rgba(220,38,38,0.06)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 };
+const navBtnSm = {
+  width: 32, height: 32, borderRadius: 8, border: "1px solid rgba(15,23,42,0.15)",
+  background: "#fff", color: "#0f172a", fontWeight: 900, fontSize: 17, cursor: "pointer",
+  lineHeight: 1,
+};
 const chipFestivo = {
   display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999,
   background: "rgba(180,83,9,0.10)", border: "1px solid rgba(180,83,9,0.30)", color: "#92400e",

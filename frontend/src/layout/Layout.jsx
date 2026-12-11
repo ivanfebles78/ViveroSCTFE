@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig } from "../api/api";
+import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig, getCalendarioEventos } from "../api/api";
 import mapaVivero from "../assets/mapa-vivero.png";
 import zonasDefault from "../components/vivero/zonasConfig";
 import ZoneEditor from "../components/vivero/ZoneEditor";
@@ -45,6 +45,26 @@ function saveSeenPedidosToStorage(seen) {
     localStorage.setItem(SEEN_PEDIDOS_STORAGE_KEY, JSON.stringify(seen || {}));
   } catch {
     // localStorage might be unavailable (private browsing, quotas).  No-op.
+  }
+}
+
+// Mayor id de entrada de calendario que el usuario ya ha "visto". Las entradas
+// con id superior cuentan como novedad y pintan el badge rojo en el menú.
+const SEEN_CALENDARIO_STORAGE_KEY = "vivero_seen_calendario_v1";
+
+function loadSeenCalendarioMaxId() {
+  try {
+    return Number(localStorage.getItem(SEEN_CALENDARIO_STORAGE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveSeenCalendarioMaxId(id) {
+  try {
+    localStorage.setItem(SEEN_CALENDARIO_STORAGE_KEY, String(id || 0));
+  } catch {
+    // noop
   }
 }
 
@@ -1480,6 +1500,8 @@ export default function Layout() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [calendarPuedeVer, setCalendarPuedeVer] = useState(false);
+  const [calendarEventos, setCalendarEventos] = useState([]);
+  const [seenCalId, setSeenCalId] = useState(() => loadSeenCalendarioMaxId());
   const [readNotificationIds, setReadNotificationIds] = useState(() =>
     getReadNotificationsFromStorage()
   );
@@ -1537,6 +1559,15 @@ export default function Layout() {
   // ventana, por intervalo y tras cualquier acción (evento "vivero:data-changed").
   const refreshBadgeData = useCallback(async () => {
     if (!me) return;
+    // Entradas del calendario para el badge de novedades (si el rol puede verlo).
+    if (calendarPuedeVer) {
+      try {
+        const evs = await getCalendarioEventos();
+        setCalendarEventos(Array.isArray(evs) ? evs : []);
+      } catch { /* noop */ }
+    } else {
+      setCalendarEventos([]);
+    }
     if (esEmpresaExternaRol) {
       setProductos([]);
       try {
@@ -1553,7 +1584,7 @@ export default function Layout() {
       const data = await getPedidos();
       setPedidosUsuario(Array.isArray(data) ? data : []);
     } catch { /* noop */ }
-  }, [me, esEmpresaExternaRol]);
+  }, [me, esEmpresaExternaRol, calendarPuedeVer]);
 
   useEffect(() => {
     refreshBadgeData();
@@ -1625,11 +1656,33 @@ export default function Layout() {
     });
   }, [location.pathname, pedidosUsuario]);
 
+  // Calendario: id máximo y nº de entradas que el usuario aún no ha visto.
+  const calendarMaxId = useMemo(
+    () => calendarEventos.reduce((m, e) => Math.max(m, Number(e?.id) || 0), 0),
+    [calendarEventos]
+  );
+  const calendarUnseen = useMemo(
+    () => calendarEventos.filter((e) => (Number(e?.id) || 0) > seenCalId).length,
+    [calendarEventos, seenCalId]
+  );
+
+  // Al entrar en /calendario, marca como vistas todas las entradas actuales
+  // (el badge desaparece), igual que /aprobaciones.
+  useEffect(() => {
+    if (location.pathname !== "/calendario") return;
+    if (calendarMaxId > seenCalId) {
+      setSeenCalId(calendarMaxId);
+      saveSeenCalendarioMaxId(calendarMaxId);
+    }
+  }, [location.pathname, calendarMaxId, seenCalId]);
+
   // Badge counts per nav route — recomputed whenever pedidos, role or
   // seen-map change.  Cheap (filter over an in-memory array).
   const navBadgeCounts = useMemo(() => {
-    return computeBadgeCounts(rolActual, pedidosUsuario, seenPedidos, me?.username);
-  }, [rolActual, pedidosUsuario, seenPedidos, me?.username]);
+    const base = computeBadgeCounts(rolActual, pedidosUsuario, seenPedidos, me?.username);
+    if (calendarUnseen > 0) base["/calendario"] = calendarUnseen;
+    return base;
+  }, [rolActual, pedidosUsuario, seenPedidos, me?.username, calendarUnseen]);
 
   const allNotifications = useMemo(() => {
     if (esEmpresaExternaRol) {
