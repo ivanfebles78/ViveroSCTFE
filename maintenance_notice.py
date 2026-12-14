@@ -15,9 +15,11 @@ from models import MaintenanceNoticeConfig, MaintenanceNoticeAudit
 # --- Constantes de configuración ---
 VISIBILITY_MODES = ("DISABLED", "ADMIN_ONLY", "ALL_USERS")
 FRECUENCIAS = ("EVERY_LOGIN", "ONCE_PER_DAY", "EVERY_ENTRY")
+ALIGNS = ("left", "center", "right", "justify")
 
 DEFAULT_VISIBILITY = "ADMIN_ONLY"
 DEFAULT_FRECUENCIA = "EVERY_LOGIN"
+DEFAULT_ALIGN = "left"
 DEFAULT_FECHA_LIMITE = date(2027, 1, 10)
 
 DEFAULT_TITULO = "Aviso importante de servicio"
@@ -44,6 +46,12 @@ _ANGLE_RE = re.compile(r"[<>]")
 
 
 # --- Helpers puros ---
+
+def _to_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "t", "yes", "si", "sí", "on")
+
 
 def is_admin_role(rol) -> bool:
     return (rol or "").strip().lower() == "admin"
@@ -114,6 +122,13 @@ def validate_and_normalize(data: dict) -> dict:
 
     footer = sanitize_text(data.get("footer", ""), 300)
 
+    align = str(data.get("align", "") or "").strip().lower()
+    if align not in ALIGNS:
+        align = DEFAULT_ALIGN
+
+    bold = _to_bool(data.get("bold"))
+    underline = _to_bool(data.get("underline"))
+
     fecha_raw = data.get("fecha_limite", None)
     fecha_limite = None
     if fecha_raw not in (None, ""):
@@ -131,6 +146,9 @@ def validate_and_normalize(data: dict) -> dict:
         "titulo": titulo,
         "mensaje": mensaje,
         "footer": footer,
+        "align": align,
+        "bold": bold,
+        "underline": underline,
         "fecha_limite": fecha_limite,
     }
 
@@ -147,6 +165,9 @@ def config_to_dict(cfg) -> dict:
         "fecha_limite_texto": format_deadline_es(fecha) if fecha else "",
         "footer": cfg.footer,
         "frecuencia": cfg.frecuencia,
+        "align": getattr(cfg, "align", None) or DEFAULT_ALIGN,
+        "bold": bool(getattr(cfg, "bold", False)),
+        "underline": bool(getattr(cfg, "underline", False)),
     }
 
 
@@ -166,6 +187,9 @@ def get_or_create_config(db) -> "MaintenanceNoticeConfig":
             fecha_limite=DEFAULT_FECHA_LIMITE,
             footer=DEFAULT_FOOTER,
             frecuencia=DEFAULT_FRECUENCIA,
+            align=DEFAULT_ALIGN,
+            bold=False,
+            underline=False,
         )
         db.add(cfg)
         db.commit()
@@ -183,6 +207,9 @@ def apply_config_update(db, cfg, normalized: dict, admin_username, admin_id=None
     cfg.titulo = normalized["titulo"]
     cfg.mensaje = normalized["mensaje"]
     cfg.footer = normalized["footer"]
+    cfg.align = normalized["align"]
+    cfg.bold = normalized["bold"]
+    cfg.underline = normalized["underline"]
     cfg.fecha_limite = normalized["fecha_limite"]
     cfg.updated_by = admin_username
 

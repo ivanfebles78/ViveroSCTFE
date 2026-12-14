@@ -485,6 +485,11 @@ class MaintenanceNoticeConfig(Base):
     footer = Column(String(300), nullable=False, default="")
     # EVERY_LOGIN | ONCE_PER_DAY | EVERY_ENTRY
     frecuencia = Column(String(20), nullable=False, default="EVERY_LOGIN")
+    # Alineación del texto del mensaje: left | center | right | justify
+    align = Column(String(10), nullable=False, default="left")
+    # Estilo del texto del mensaje (se aplica a todo el mensaje).
+    bold = Column(Boolean, nullable=False, default=False)
+    underline = Column(Boolean, nullable=False, default=False)
 
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     updated_by = Column(String(150), nullable=True)

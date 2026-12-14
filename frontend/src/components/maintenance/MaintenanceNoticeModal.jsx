@@ -10,14 +10,26 @@ import React, { useEffect, useRef, useCallback } from "react";
 //   titulo, mensaje, fechaLimiteTexto, footer: contenido a mostrar.
 //   onAcknowledge(): se llama al confirmar (botón, Esc o backdrop).
 //   preview (bool): muestra una etiqueta "Vista previa" (panel de admin).
+const ALIGNS = ["left", "center", "right", "justify"];
+
 export default function MaintenanceNoticeModal({
   titulo,
   mensaje,
   fechaLimiteTexto,
   footer,
+  align = "left",
+  bold = false,
+  underline = false,
   onAcknowledge,
   preview = false,
 }) {
+  const textAlign = ALIGNS.includes(align) ? align : "left";
+  const mensajeEstilo = {
+    ...mensajeStyle,
+    textAlign,
+    fontWeight: bold ? 800 : mensajeStyle.fontWeight,
+    textDecoration: underline ? "underline" : "none",
+  };
   const dialogRef = useRef(null);
   const btnRef = useRef(null);
   const prevFocusRef = useRef(null);
@@ -106,7 +118,7 @@ export default function MaintenanceNoticeModal({
 
         <h2 id="mn-titulo" style={tituloStyle}>{titulo}</h2>
 
-        <div id="mn-mensaje" style={mensajeStyle}>{mensaje}</div>
+        <div id="mn-mensaje" style={mensajeEstilo}>{mensaje}</div>
 
         {fechaLimiteTexto ? (
           <div style={deadlineBox} role="note">

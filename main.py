@@ -96,6 +96,10 @@ def _ensure_schema() -> None:
         "ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS ficha_datos BYTEA",
         # Lista de festivos del calendario (la tabla puede existir ya sin esta columna).
         "ALTER TABLE calendario_config ADD COLUMN IF NOT EXISTS festivos TEXT NOT NULL DEFAULT ''",
+        # Alineación del texto del aviso de mantenimiento (tabla ya desplegada sin la columna).
+        "ALTER TABLE maintenance_notice_config ADD COLUMN IF NOT EXISTS align VARCHAR(10) NOT NULL DEFAULT 'left'",
+        "ALTER TABLE maintenance_notice_config ADD COLUMN IF NOT EXISTS bold BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE maintenance_notice_config ADD COLUMN IF NOT EXISTS underline BOOLEAN NOT NULL DEFAULT FALSE",
     ]
     # IMPORTANTE: cada sentencia en SU PROPIA transacción. Si todas comparten
     # una, un fallo en PostgreSQL aborta la transacción entera y NINGUNA columna
@@ -5663,6 +5667,9 @@ class MaintenanceConfigIn(BaseModel):
     mensaje: str
     footer: Optional[str] = ""
     frecuencia: str
+    align: Optional[str] = "left"  # left | center | right | justify
+    bold: Optional[bool] = False
+    underline: Optional[bool] = False
     fecha_limite: Optional[str] = None  # "AAAA-MM-DD" o null
 
 

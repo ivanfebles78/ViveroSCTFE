@@ -135,6 +135,24 @@ def test_validacion_fecha_invalida():
         mn.validate_and_normalize({"visibility_mode": "DISABLED", "frecuencia": "EVERY_LOGIN", "titulo": "t", "mensaje": "m", "fecha_limite": "no-fecha"})
 
 
+def test_validacion_align_y_estilos():
+    out = mn.validate_and_normalize({
+        "visibility_mode": "DISABLED", "frecuencia": "EVERY_LOGIN",
+        "titulo": "t", "mensaje": "m",
+        "align": "JUSTIFY", "bold": "true", "underline": 1,
+    })
+    assert out["align"] == "justify"
+    assert out["bold"] is True
+    assert out["underline"] is True
+    # Alineación inválida -> por defecto 'left'; estilos ausentes -> False.
+    out2 = mn.validate_and_normalize({
+        "visibility_mode": "DISABLED", "frecuencia": "EVERY_LOGIN",
+        "titulo": "t", "mensaje": "m", "align": "diagonal",
+    })
+    assert out2["align"] == "left"
+    assert out2["bold"] is False and out2["underline"] is False
+
+
 def test_validacion_fecha_vacia_es_nula():
     out = mn.validate_and_normalize({"visibility_mode": "DISABLED", "frecuencia": "EVERY_LOGIN", "titulo": "t", "mensaje": "m", "fecha_limite": ""})
     assert out["fecha_limite"] is None

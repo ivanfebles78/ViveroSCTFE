@@ -16,6 +16,12 @@ const FREC_LABELS = {
   ONCE_PER_DAY: "Una vez al día",
   EVERY_ENTRY: "Cada vez que entran en la app",
 };
+const ALIGN_LABELS = {
+  left: "Izquierda",
+  center: "Centrado",
+  right: "Derecha",
+  justify: "Justificado (completo)",
+};
 const MESES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
@@ -34,6 +40,9 @@ const EMPTY = {
   fecha_limite: "",
   footer: "",
   frecuencia: "EVERY_LOGIN",
+  align: "left",
+  bold: false,
+  underline: false,
 };
 
 export default function MaintenanceNoticeAdmin({ onMessage }) {
@@ -55,6 +64,9 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
           fecha_limite: c.fecha_limite || "",
           footer: c.footer || "",
           frecuencia: c.frecuencia || "EVERY_LOGIN",
+          align: c.align || "left",
+          bold: !!c.bold,
+          underline: !!c.underline,
         });
       })
       .catch((e) => vivo && setError(e?.response?.data?.detail || "No se pudo cargar la configuración."))
@@ -76,6 +88,9 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
         mensaje: form.mensaje,
         footer: form.footer,
         frecuencia: form.frecuencia,
+        align: form.align,
+        bold: form.bold,
+        underline: form.underline,
         fecha_limite: form.fecha_limite || null,
       });
       // El backend saneó/normalizó: reflejamos el resultado.
@@ -86,6 +101,9 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
         mensaje: res.mensaje,
         footer: res.footer,
         frecuencia: res.frecuencia,
+        align: res.align || "left",
+        bold: !!res.bold,
+        underline: !!res.underline,
         fecha_limite: res.fecha_limite || "",
       }));
       if (onMessage) onMessage("Aviso de mantenimiento guardado.");
@@ -134,8 +152,40 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
           </Campo>
 
           <Campo label="Mensaje">
-            <textarea value={form.mensaje} onChange={(e) => set("mensaje", e.target.value)} rows={5} style={{ ...input, resize: "vertical" }} maxLength={4000} />
+            <textarea
+              value={form.mensaje}
+              onChange={(e) => set("mensaje", e.target.value)}
+              rows={5}
+              style={{
+                ...input,
+                resize: "vertical",
+                textAlign: form.align,
+                fontWeight: form.bold ? 800 : 700,
+                textDecoration: form.underline ? "underline" : "none",
+              }}
+              maxLength={4000}
+            />
           </Campo>
+
+          <div style={grid2}>
+            <Campo label="Alineación del texto del mensaje">
+              <select value={form.align} onChange={(e) => set("align", e.target.value)} style={input}>
+                {Object.keys(ALIGN_LABELS).map((k) => <option key={k} value={k}>{ALIGN_LABELS[k]}</option>)}
+              </select>
+            </Campo>
+            <Campo label="Estilo del texto">
+              <div style={{ display: "flex", gap: 18, alignItems: "center", paddingTop: 6 }}>
+                <label style={chkLabel}>
+                  <input type="checkbox" checked={form.bold} onChange={(e) => set("bold", e.target.checked)} style={{ width: 18, height: 18 }} />
+                  <span style={{ fontWeight: 900 }}>Negrita</span>
+                </label>
+                <label style={chkLabel}>
+                  <input type="checkbox" checked={form.underline} onChange={(e) => set("underline", e.target.checked)} style={{ width: 18, height: 18 }} />
+                  <span style={{ textDecoration: "underline", fontWeight: 700 }}>Subrayado</span>
+                </label>
+              </div>
+            </Campo>
+          </div>
 
           <div style={grid2}>
             <Campo label="Fecha límite de renovación">
@@ -162,6 +212,9 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
           mensaje={form.mensaje}
           fechaLimiteTexto={fechaES(form.fecha_limite)}
           footer={form.footer}
+          align={form.align}
+          bold={form.bold}
+          underline={form.underline}
           onAcknowledge={() => setPreview(false)}
         />
       )}
@@ -195,6 +248,10 @@ const btnPrimary = {
 const btnSecondary = {
   padding: "10px 16px", background: "#fff", color: "#44403c",
   border: "1px solid #d6d3d1", borderRadius: 10, fontWeight: 700, cursor: "pointer",
+};
+const chkLabel = {
+  display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer",
+  color: "#0f172a", fontSize: 13.5,
 };
 const errorBox = {
   marginTop: 12, padding: "10px 14px", borderRadius: 10,

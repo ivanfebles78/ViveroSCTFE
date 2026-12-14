@@ -2125,6 +2125,9 @@ export default function Layout() {
           mensaje={maintenanceNotice.mensaje}
           fechaLimiteTexto={maintenanceNotice.fecha_limite_texto}
           footer={maintenanceNotice.footer}
+          align={maintenanceNotice.align}
+          bold={maintenanceNotice.bold}
+          underline={maintenanceNotice.underline}
           onAcknowledge={acknowledgeMaintenanceNotice}
         />
       )}
