@@ -37,6 +37,7 @@ export default function MaintenanceNoticeModal({
 }) {
   const textAlign = ALIGNS.includes(align) ? align : "left";
   const mensajeEstilo = { ...mensajeStyle, textAlign };
+  const tituloFinal = aplicarTokenDias(titulo, dias);
   const mensajeFinal = aplicarTokenDias(mensaje, dias);
   const dialogRef = useRef(null);
   const btnRef = useRef(null);
@@ -124,7 +125,7 @@ export default function MaintenanceNoticeModal({
           </svg>
         </div>
 
-        <h2 id="mn-titulo" style={tituloStyle}>{titulo}</h2>
+        <h2 id="mn-titulo" style={tituloStyle}>{tituloFinal}</h2>
 
         <div id="mn-mensaje" style={mensajeEstilo}>{renderMensaje(mensajeFinal)}</div>
 

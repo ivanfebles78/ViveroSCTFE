@@ -178,6 +178,9 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
 
           <Campo label="Título del aviso">
             <input value={form.titulo} onChange={(e) => set("titulo", e.target.value)} style={input} maxLength={200} />
+            <div style={{ fontSize: 11.5, color: "#94a3b8", fontWeight: 700, marginTop: 4 }}>
+              Puedes usar {"{dias}"} también aquí (se sustituye por los días restantes).
+            </div>
           </Campo>
 
           <Campo label="Mensaje">
