@@ -2126,8 +2126,6 @@ export default function Layout() {
           fechaLimiteTexto={maintenanceNotice.fecha_limite_texto}
           footer={maintenanceNotice.footer}
           align={maintenanceNotice.align}
-          bold={maintenanceNotice.bold}
-          underline={maintenanceNotice.underline}
           onAcknowledge={acknowledgeMaintenanceNotice}
         />
       )}

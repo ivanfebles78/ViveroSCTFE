@@ -1,4 +1,16 @@
 import React, { useEffect, useRef, useCallback } from "react";
+import { tokenizeRich } from "../../utils/richText";
+
+// Convierte el mensaje (texto plano con marcadores **/__) en nodos de React.
+// Como son elementos de React, el texto siempre va escapado: no hay XSS.
+function renderMensaje(mensaje) {
+  return tokenizeRich(mensaje).map((seg, i) => {
+    let node = seg.text;
+    if (seg.underline) node = <u key={`u${i}`}>{node}</u>;
+    if (seg.bold) node = <strong key={`b${i}`}>{node}</strong>;
+    return <React.Fragment key={i}>{node}</React.Fragment>;
+  });
+}
 
 // Modal accesible (WCAG 2.2 AA) del aviso de mantenimiento/contrato.
 // - role="dialog" + aria-modal, etiquetado por título y descrito por el mensaje.
@@ -18,18 +30,11 @@ export default function MaintenanceNoticeModal({
   fechaLimiteTexto,
   footer,
   align = "left",
-  bold = false,
-  underline = false,
   onAcknowledge,
   preview = false,
 }) {
   const textAlign = ALIGNS.includes(align) ? align : "left";
-  const mensajeEstilo = {
-    ...mensajeStyle,
-    textAlign,
-    fontWeight: bold ? 800 : mensajeStyle.fontWeight,
-    textDecoration: underline ? "underline" : "none",
-  };
+  const mensajeEstilo = { ...mensajeStyle, textAlign };
   const dialogRef = useRef(null);
   const btnRef = useRef(null);
   const prevFocusRef = useRef(null);
@@ -118,7 +123,7 @@ export default function MaintenanceNoticeModal({
 
         <h2 id="mn-titulo" style={tituloStyle}>{titulo}</h2>
 
-        <div id="mn-mensaje" style={mensajeEstilo}>{mensaje}</div>
+        <div id="mn-mensaje" style={mensajeEstilo}>{renderMensaje(mensaje)}</div>
 
         {fechaLimiteTexto ? (
           <div style={deadlineBox} role="note">
