@@ -39,8 +39,11 @@ from models import (
     ConexionUsuario,
     CalendarioConfig,
     EventoCalendario,
+    MaintenanceNoticeConfig,
+    MaintenanceNoticeAudit,
     Base,
 )
+import maintenance_notice as mnotice
 from schemas import PedidoActionRequest, PedidoDecidirRequest, PedidoOut
 
 import account_tokens
@@ -5649,6 +5652,69 @@ def borrar_calendario_evento(
     db.delete(ev)
     db.commit()
     return {"ok": True}
+
+
+# =============================
+# AVISO DE MANTENIMIENTO / CONTRATO
+# =============================
+class MaintenanceConfigIn(BaseModel):
+    visibility_mode: str
+    titulo: str
+    mensaje: str
+    footer: Optional[str] = ""
+    frecuencia: str
+    fecha_limite: Optional[str] = None  # "AAAA-MM-DD" o null
+
+
+@app.get("/maintenance-notice")
+def get_maintenance_notice(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+):
+    """Lo que ESTE usuario debe ver: `mostrar` lo decide el backend según el modo
+    de visibilidad y el rol. Devuelve también el contenido a pintar."""
+    cfg = mnotice.get_or_create_config(db)
+    return mnotice.build_notice_payload(cfg, current_user.rol)
+
+
+@app.get("/maintenance-notice/config")
+def get_maintenance_notice_config(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles(["admin"])),
+):
+    """Configuración completa para el panel de administración (solo admin)."""
+    cfg = mnotice.get_or_create_config(db)
+    data = mnotice.config_to_dict(cfg)
+    data["updated_by"] = cfg.updated_by
+    data["updated_at"] = cfg.updated_at.isoformat() if cfg.updated_at else None
+    data["modos"] = list(mnotice.VISIBILITY_MODES)
+    data["frecuencias"] = list(mnotice.FRECUENCIAS)
+    return data
+
+
+@app.put("/maintenance-notice/config")
+def put_maintenance_notice_config(
+    payload: MaintenanceConfigIn,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles(["admin"])),
+):
+    """Actualiza la configuración (solo admin). Valida y sanea en el backend y
+    registra la auditoría (admin, config anterior/nueva, timestamp)."""
+    try:
+        normalized = mnotice.validate_and_normalize(payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    cfg = mnotice.get_or_create_config(db)
+    cfg = mnotice.apply_config_update(
+        db, cfg, normalized,
+        admin_username=current_user.username,
+        admin_id=getattr(current_user, "id", None),
+    )
+    data = mnotice.config_to_dict(cfg)
+    data["updated_by"] = cfg.updated_by
+    data["updated_at"] = cfg.updated_at.isoformat() if cfg.updated_at else None
+    return data
 
 
 # =============================

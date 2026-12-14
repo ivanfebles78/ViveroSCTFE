@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig, getCalendarioEventos } from "../api/api";
+import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig, getCalendarioEventos, getMaintenanceNotice } from "../api/api";
+import MaintenanceNoticeModal from "../components/maintenance/MaintenanceNoticeModal";
+import { shouldShowNotice, markAcknowledged, storeForFrequency } from "../utils/maintenanceNotice";
 import mapaVivero from "../assets/mapa-vivero.png";
 import zonasDefault from "../components/vivero/zonasConfig";
 import ZoneEditor from "../components/vivero/ZoneEditor";
@@ -1500,6 +1502,7 @@ export default function Layout() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [calendarPuedeVer, setCalendarPuedeVer] = useState(false);
+  const [maintenanceNotice, setMaintenanceNotice] = useState(null);
   const [calendarEventos, setCalendarEventos] = useState([]);
   const [seenCalId, setSeenCalId] = useState(() => loadSeenCalendarioMaxId());
   const [readNotificationIds, setReadNotificationIds] = useState(() =>
@@ -1730,6 +1733,37 @@ export default function Layout() {
       vivo = false;
     };
   }, [userRole]);
+
+  // Aviso de mantenimiento: tras autenticarse (incluidas sesiones restauradas),
+  // se pregunta al backend si ESTE usuario debe verlo. El backend decide
+  // `mostrar` según el modo de visibilidad y el rol; aquí solo respetamos la
+  // frecuencia configurada (una vez por sesión por defecto).
+  useEffect(() => {
+    if (!userRole) {
+      setMaintenanceNotice(null);
+      return;
+    }
+    let vivo = true;
+    getMaintenanceNotice()
+      .then((data) => {
+        if (!vivo || !data?.mostrar) return;
+        const store = storeForFrequency(data.frecuencia);
+        if (shouldShowNotice(data.frecuencia, store)) {
+          setMaintenanceNotice(data);
+        }
+      })
+      .catch(() => { /* el aviso nunca debe romper la app */ });
+    return () => {
+      vivo = false;
+    };
+  }, [userRole]);
+
+  const acknowledgeMaintenanceNotice = () => {
+    if (maintenanceNotice) {
+      markAcknowledged(maintenanceNotice.frecuencia, storeForFrequency(maintenanceNotice.frecuencia));
+    }
+    setMaintenanceNotice(null);
+  };
   const sidebarWidth = 220;
   const canSeeNotifications = userRole && userRole !== "empresa_externa" && userRole !== "ute_manager";
   const hasUnreadNotifications = canSeeNotifications && unreadNotifications.length > 0;
@@ -2084,6 +2118,16 @@ export default function Layout() {
           <Outlet context={{ me, isAdmin, collapsed: false }} />
         </main>
       </div>
+
+      {maintenanceNotice && (
+        <MaintenanceNoticeModal
+          titulo={maintenanceNotice.titulo}
+          mensaje={maintenanceNotice.mensaje}
+          fechaLimiteTexto={maintenanceNotice.fecha_limite_texto}
+          footer={maintenanceNotice.footer}
+          onAcknowledge={acknowledgeMaintenanceNotice}
+        />
+      )}
 
       <WelcomeModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
 

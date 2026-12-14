@@ -15,6 +15,7 @@ import {
   adminEmailTest,
 } from "../api/api";
 import Modal from "../components/common/Modal";
+import MaintenanceNoticeAdmin from "../components/maintenance/MaintenanceNoticeAdmin";
 
 const ROLES = [
   { value: "admin", label: "Administrador" },
@@ -566,6 +567,9 @@ export default function AdminUsuarios() {
           </label>
         </div>
       </div>
+
+      {/* Mantenimiento — aviso de expiración del contrato (feature flag en BD) */}
+      <MaintenanceNoticeAdmin onMessage={(m) => flash(m)} />
 
       {/* Diagnóstico de correo — verificar por qué no llegan los emails */}
       <div

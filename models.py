@@ -466,3 +466,37 @@ class EventoCalendario(Base):
     created_by = Column(String(150), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =========================
+# AVISO DE MANTENIMIENTO / CONTRATO
+# Feature flag persistido en BD para el aviso de expiración del contrato de
+# mantenimiento. Configurable por el administrador sin redeploy.
+# =========================
+class MaintenanceNoticeConfig(Base):
+    __tablename__ = "maintenance_notice_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # DISABLED | ADMIN_ONLY | ALL_USERS
+    visibility_mode = Column(String(20), nullable=False, default="ADMIN_ONLY")
+    titulo = Column(String(200), nullable=False, default="")
+    mensaje = Column(Text, nullable=False, default="")
+    fecha_limite = Column(Date, nullable=True)
+    footer = Column(String(300), nullable=False, default="")
+    # EVERY_LOGIN | ONCE_PER_DAY | EVERY_ENTRY
+    frecuencia = Column(String(20), nullable=False, default="EVERY_LOGIN")
+
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_by = Column(String(150), nullable=True)
+
+
+class MaintenanceNoticeAudit(Base):
+    __tablename__ = "maintenance_notice_audit"
+
+    id = Column(Integer, primary_key=True, index=True)
+    admin_id = Column(Integer, nullable=True)
+    admin_username = Column(String(150), nullable=True)
+    # Configuración anterior y nueva como JSON (texto), para la auditoría.
+    config_anterior = Column(Text, nullable=True)
+    config_nueva = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

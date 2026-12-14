@@ -511,6 +511,23 @@ export const borrarCalendarioEvento = async (id) => {
   return data;
 };
 
+// ---------------- AVISO DE MANTENIMIENTO ----------------
+
+export const getMaintenanceNotice = async () => {
+  const { data } = await api.get("/maintenance-notice");
+  return data;
+};
+
+export const getMaintenanceConfig = async () => {
+  const { data } = await api.get("/maintenance-notice/config");
+  return data;
+};
+
+export const updateMaintenanceConfig = async (payload) => {
+  const { data } = await api.put("/maintenance-notice/config", payload);
+  return data;
+};
+
 // =========================
 // ADMIN USERS
 // =========================
