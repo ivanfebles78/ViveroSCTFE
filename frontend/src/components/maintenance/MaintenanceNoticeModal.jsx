@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { tokenizeRich } from "../../utils/richText";
+import { aplicarTokenDias } from "../../utils/maintenanceNotice";
 
 // Convierte el mensaje (texto plano con marcadores **/__) en nodos de React.
 // Como son elementos de React, el texto siempre va escapado: no hay XSS.
@@ -30,11 +31,13 @@ export default function MaintenanceNoticeModal({
   fechaLimiteTexto,
   footer,
   align = "left",
+  dias = null,
   onAcknowledge,
   preview = false,
 }) {
   const textAlign = ALIGNS.includes(align) ? align : "left";
   const mensajeEstilo = { ...mensajeStyle, textAlign };
+  const mensajeFinal = aplicarTokenDias(mensaje, dias);
   const dialogRef = useRef(null);
   const btnRef = useRef(null);
   const prevFocusRef = useRef(null);
@@ -123,7 +126,7 @@ export default function MaintenanceNoticeModal({
 
         <h2 id="mn-titulo" style={tituloStyle}>{titulo}</h2>
 
-        <div id="mn-mensaje" style={mensajeEstilo}>{renderMensaje(mensaje)}</div>
+        <div id="mn-mensaje" style={mensajeEstilo}>{renderMensaje(mensajeFinal)}</div>
 
         {fechaLimiteTexto ? (
           <div style={deadlineBox} role="note">

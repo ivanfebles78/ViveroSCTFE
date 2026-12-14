@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getMaintenanceConfig, updateMaintenanceConfig } from "../../api/api";
 import { wrapSelection, BOLD_MARK, UNDERLINE_MARK } from "../../utils/richText";
+import { diasHasta } from "../../utils/maintenanceNotice";
 import MaintenanceNoticeModal from "./MaintenanceNoticeModal";
 
 // Sección "Mantenimiento" del panel de administración: configura el aviso de
@@ -90,6 +91,24 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
     }, 0);
   };
 
+  // Inserta el token {dias} en la posición del cursor.
+  const insertarDias = () => {
+    const ta = taRef.current;
+    const txt = form.mensaje || "";
+    const start = ta ? ta.selectionStart : txt.length;
+    const end = ta ? ta.selectionEnd : txt.length;
+    const token = "{dias}";
+    const nuevo = txt.slice(0, start) + token + txt.slice(end);
+    set("mensaje", nuevo);
+    setTimeout(() => {
+      if (ta) {
+        ta.focus();
+        const pos = start + token.length;
+        ta.setSelectionRange(pos, pos);
+      }
+    }, 0);
+  };
+
   const guardar = async () => {
     setError("");
     if (!form.titulo.trim()) { setError("El título es obligatorio."); return; }
@@ -169,8 +188,11 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
               <button type="button" onClick={() => aplicarMarca(UNDERLINE_MARK)} style={toolBtn} title="Subrayado en el texto seleccionado">
                 <span style={{ textDecoration: "underline", fontWeight: 800 }}>S</span> Subrayado
               </button>
+              <button type="button" onClick={insertarDias} style={toolBtn} title="Inserta el contador de días que faltan hasta la fecha límite">
+                🗓 Días restantes
+              </button>
               <span style={{ fontSize: 11.5, color: "#94a3b8", fontWeight: 700 }}>
-                Selecciona texto y pulsa el botón · {"**negrita**"} · {"__subrayado__"}
+                {"**negrita**"} · {"__subrayado__"} · {"{dias}"} = días que faltan
               </span>
             </div>
             <textarea
@@ -215,6 +237,7 @@ export default function MaintenanceNoticeAdmin({ onMessage }) {
           fechaLimiteTexto={fechaES(form.fecha_limite)}
           footer={form.footer}
           align={form.align}
+          dias={diasHasta(form.fecha_limite)}
           onAcknowledge={() => setPreview(false)}
         />
       )}

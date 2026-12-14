@@ -29,8 +29,8 @@ DEFAULT_MENSAJE = (
     "El período de soporte y mantenimiento de esta aplicación ha finalizado.\n"
     "Actualmente, el servicio continúa disponible de manera excepcional durante "
     "el período de renovación contractual.\n"
-    "En caso de no formalizarse la renovación antes de dicha fecha, el acceso a "
-    "la aplicación quedará deshabilitado.\n"
+    "En caso de no formalizarse la renovación antes de dicha fecha (quedan "
+    "{dias} días), el acceso a la aplicación quedará deshabilitado.\n"
     "Para más información, contacte con el responsable del servicio de su "
     "organización."
 )

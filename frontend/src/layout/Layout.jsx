@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { clearStoredToken, getStoredToken, getMe, getProductos, getZonaItems, getPedidos, marcarZonaInterna, authHeartbeat, authLogout, getCalendarioConfig, getCalendarioEventos, getMaintenanceNotice } from "../api/api";
 import MaintenanceNoticeModal from "../components/maintenance/MaintenanceNoticeModal";
-import { shouldShowNotice, markAcknowledged, storeForFrequency } from "../utils/maintenanceNotice";
+import { shouldShowNotice, markAcknowledged, storeForFrequency, diasHasta } from "../utils/maintenanceNotice";
 import mapaVivero from "../assets/mapa-vivero.png";
 import zonasDefault from "../components/vivero/zonasConfig";
 import ZoneEditor from "../components/vivero/ZoneEditor";
@@ -2126,6 +2126,7 @@ export default function Layout() {
           fechaLimiteTexto={maintenanceNotice.fecha_limite_texto}
           footer={maintenanceNotice.footer}
           align={maintenanceNotice.align}
+          dias={diasHasta(maintenanceNotice.fecha_limite)}
           onAcknowledge={acknowledgeMaintenanceNotice}
         />
       )}

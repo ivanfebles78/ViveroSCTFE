@@ -6,6 +6,8 @@ import {
   shouldShowNotice,
   markAcknowledged,
   STORAGE_KEY,
+  diasHasta,
+  aplicarTokenDias,
 } from "../maintenanceNotice.js";
 
 function fakeStore(initial = {}) {
@@ -50,4 +52,20 @@ test("Por defecto (frecuencia desconocida) se comporta como EVERY_LOGIN", () => 
   assert.equal(shouldShowNotice(undefined, store, DAY1), true);
   markAcknowledged(undefined, store, DAY1);
   assert.equal(shouldShowNotice(undefined, store, DAY1), false);
+});
+
+test("diasHasta cuenta los días de calendario que faltan", () => {
+  // Del 14/12/2026 al 10/01/2027 = 27 días.
+  assert.equal(diasHasta("2027-01-10", DAY1), 27);
+  // Mismo día = 0; fecha pasada = 0 (nunca negativo).
+  assert.equal(diasHasta("2026-12-14", DAY1), 0);
+  assert.equal(diasHasta("2026-12-01", DAY1), 0);
+  assert.equal(diasHasta(null, DAY1), null);
+});
+
+test("aplicarTokenDias sustituye {dias} por el número", () => {
+  assert.equal(aplicarTokenDias("quedan {dias} días", 27), "quedan 27 días");
+  assert.equal(aplicarTokenDias("{dias} y {dias}", 5), "5 y 5");
+  assert.equal(aplicarTokenDias("sin token", 5), "sin token");
+  assert.equal(aplicarTokenDias("quedan {dias}", null), "quedan ?");
 });

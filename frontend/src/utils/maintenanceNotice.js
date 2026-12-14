@@ -60,6 +60,26 @@ export function storeForFrequency(frecuencia) {
   };
 }
 
+// Días (de calendario) que faltan desde hoy hasta `fechaIso` (AAAA-MM-DD).
+// Devuelve null si no hay fecha. Nunca negativo (0 si la fecha ya pasó).
+export function diasHasta(fechaIso, now = Date.now()) {
+  if (!fechaIso) return null;
+  const [y, m, d] = String(fechaIso).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const limite = new Date(y, m - 1, d);
+  limite.setHours(0, 0, 0, 0);
+  const hoy = new Date(now);
+  hoy.setHours(0, 0, 0, 0);
+  const diff = Math.ceil((limite.getTime() - hoy.getTime()) / 86400000);
+  return diff > 0 ? diff : 0;
+}
+
+// Sustituye el token {dias} del mensaje por los días restantes.
+export function aplicarTokenDias(mensaje, dias) {
+  const valor = dias == null ? "?" : String(dias);
+  return String(mensaje ?? "").split("{dias}").join(valor);
+}
+
 function safeLocal() {
   try { return window.localStorage; } catch { return null; }
 }
