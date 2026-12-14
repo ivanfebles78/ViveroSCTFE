@@ -1613,6 +1613,36 @@ function ResumenSalidasModal({ rows, onClose }) {
 
   const toggle = (id) => setExpandido((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // Exporta el resumen por especie a CSV (lo abre Excel): una fila por destino
+  // de cada especie, con un subtotal por especie y el total general al final.
+  const exportarResumenExcel = () => {
+    const esc = (v) => {
+      const s = String(v ?? "");
+      return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = ["Especie", "Destino", "Salidas"];
+    const lineas = [];
+    for (const e of especies) {
+      lineas.push([e.nombre, "TOTAL", e.total].map(esc).join(";"));
+      for (const d of e.destinos) {
+        lineas.push(["", d.label, d.total].map(esc).join(";"));
+      }
+    }
+    const csv = [
+      headers.join(";"),
+      ...lineas,
+      "",
+      `TOTAL GENERAL;;${totalGeneral}`,
+    ].join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "resumen_salidas_por_especie.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div
       onClick={onClose}
@@ -1648,7 +1678,25 @@ function ResumenSalidasModal({ rows, onClose }) {
               {especies.length} {especies.length === 1 ? "especie" : "especies"} · Total {fmtNum(totalGeneral)}
             </div>
           </div>
-          <button onClick={onClose} style={{ border: "none", background: "transparent", fontSize: 22, fontWeight: 900, color: "#64748b", cursor: "pointer", lineHeight: 1 }} title="Cerrar">✕</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              onClick={exportarResumenExcel}
+              disabled={especies.length === 0}
+              style={{
+                padding: "8px 14px",
+                borderRadius: 10,
+                border: "1px solid rgba(15,118,110,0.35)",
+                background: especies.length === 0 ? "rgba(148,163,184,0.15)" : "rgba(15,118,110,0.10)",
+                color: especies.length === 0 ? "#94a3b8" : "#0f766e",
+                fontWeight: 900,
+                cursor: especies.length === 0 ? "not-allowed" : "pointer",
+              }}
+              title="Exportar el resumen por especie a Excel (CSV)"
+            >
+              ⬇ Excel
+            </button>
+            <button onClick={onClose} style={{ border: "none", background: "transparent", fontSize: 22, fontWeight: 900, color: "#64748b", cursor: "pointer", lineHeight: 1 }} title="Cerrar">✕</button>
+          </div>
         </div>
 
         {/* Conmutador de vista */}
