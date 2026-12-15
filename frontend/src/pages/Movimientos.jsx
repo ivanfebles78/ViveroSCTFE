@@ -29,6 +29,7 @@ import {
 } from "../utils/zonas";
 import VerPlanta from "../components/VerPlanta";
 import { formatFechaCanaria, formatFechaHoraCanaria, datetimeLocalToUtcIso } from "../utils/fecha";
+import { CALLEJERO_DISTRITOS, barriosDeDistrito, callesDeBarrio } from "../utils/callejero";
 
 // Zonas especiales (no numéricas) — dedicadas a categorías concretas.
 // El almacén general original se ha subdividido en tres almacenes
@@ -184,99 +185,6 @@ const TIPOS_MOVIMIENTO = [
   { value: "devolucion", label: "Devolución" },
 ];
 
-const DISTRITO_BARRIOS = {
-  Anaga: [
-    "Almáciga",
-    "Afur",
-    "Casas de La Cumbre",
-    "Chamorga",
-    "Cueva Bermeja",
-    "El Bailadero",
-    "El Suculum",
-    "Igueste San Andrés",
-    "La Alegría",
-    "Lomo de las Bodegas-La Cumbrilla",
-    "Los Campitos",
-    "María Jiménez",
-    "Roque Negro",
-    "San Andrés",
-    "Taborno",
-    "Taganana",
-    "Valle Tahodio",
-    "Valleseco",
-    "Benijo",
-    "El Draguillo",
-    "Catalanes",
-  ],
-  "Centro-Ifara": [
-    "Barrio Nuevo",
-    "Duggi",
-    "Ifara",
-    "Las Acacias",
-    "Las Mimosas",
-    "Los Hoteles",
-    "Los Lavaderos",
-    "Salamanca",
-    "Toscal",
-    "Urbanización Anaga",
-    "Uruguay",
-    "Zona Centro",
-    "Zona Rambla",
-  ],
-  "La Salud-La Salle": [
-    "Buenavista",
-    "Chapatal",
-    "Cruz del Señor",
-    "Cuatro Torres",
-    "Cuesta de Piedra",
-    "El Cabo",
-    "El Perú",
-    "La Salle",
-    "La Salud",
-    "La Victoria",
-    "Los Gladiolos",
-    "Los Llanos",
-    "San Sebastián",
-    "Villa Ascensión",
-  ],
-  "Ofra-Costa Sur": [
-    "Chimisay",
-    "Ballester",
-    "Buenos Aires",
-    "Camino del Hierro",
-    "César Casariego",
-    "Chamberí",
-    "Finca La Multa",
-    "García Escámez",
-    "Juan XXIII",
-    "Las Cabritas",
-    "Las Delicias",
-    "Las Retamas",
-    "Mayorazgo",
-    "Miramar",
-    "Moraditas",
-    "Nuevo Obrero",
-    "San Antonio",
-    "San Pío X",
-    "Santa Clara",
-    "Somosierra",
-    "Tío Pino",
-    "Vista Bella",
-  ],
-  Suroeste: [
-    "Acorán",
-    "Añaza",
-    "Barranco Grande",
-    "Cuevas Blancas",
-    "El Chorrillo",
-    "El Sobradillo",
-    "Llano del Moro",
-    "Machado",
-    "Radazul",
-    "Santa María del Mar",
-    "Tíncer",
-  ],
-};
 
 // Destinos que exigen distrito/zona/dirección. Incluye los valores históricos
 // ("Empresa", "Otro") y los nuevos ("UTE", "Otros"). "Baja Vivero" queda fuera
@@ -874,6 +782,8 @@ function MovimientoModal({
   const [distribucion, setDistribucion] = useState({});
   // Zonas que el usuario ha añadido al reparto de una salida (vía desplegable).
   const [zonasSalida, setZonasSalida] = useState([]);
+  // Dirección de salida en modo manual (calle no encontrada en el callejero).
+  const [calleManual, setCalleManual] = useState(false);
   // Zona elegida por cada línea de pedido (clave: line._key -> zona).
   // Asignación por línea y zona al servir: { [linea._key]: { [zonaId]: cantidad } }.
   // Permite repartir la cantidad de una línea entre varias zonas de origen.
@@ -929,7 +839,6 @@ function MovimientoModal({
   }, [form.origen_tipo, form.destino_tipo, form.tipo_elegido]);
 
   const stockByProductZoneSize = useMemo(() => buildStockByProductZoneSize(movimientos), [movimientos]);
-  const barriosDisponibles = useMemo(() => form.distrito_destino ? DISTRITO_BARRIOS[form.distrito_destino] || [] : [], [form.distrito_destino]);
 
   const movimientosPreviosPorPedido = useMemo(() => {
     const map = new Map();
@@ -2172,22 +2081,41 @@ function MovimientoModal({
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                         <div>
                           <SLabel>Distrito</SLabel>
-                          <select value={form.distrito_destino} onChange={(e) => setForm((p) => ({ ...p, distrito_destino: e.target.value, barrio_destino: "" }))} style={iStyle()}>
+                          <select value={form.distrito_destino} onChange={(e) => { setCalleManual(false); setForm((p) => ({ ...p, distrito_destino: e.target.value, barrio_destino: "", direccion_destino: "" })); }} style={iStyle()}>
                             <option value="">Seleccionar distrito</option>
-                            {Object.keys(DISTRITO_BARRIOS).map((d) => <option key={d} value={d}>{d}</option>)}
+                            {CALLEJERO_DISTRITOS.map((d) => <option key={d} value={d}>{d}</option>)}
                           </select>
                         </div>
                         <div>
-                          <SLabel>Zona</SLabel>
-                          <select value={form.barrio_destino} onChange={(e) => setForm((p) => ({ ...p, barrio_destino: e.target.value }))} style={iStyle()} disabled={!form.distrito_destino}>
-                            <option value="">{form.distrito_destino ? "Seleccionar zona" : "Primero elige el distrito"}</option>
-                            {barriosDisponibles.map((b) => <option key={b} value={b}>{b}</option>)}
+                          <SLabel>Barrio</SLabel>
+                          <select value={form.barrio_destino} onChange={(e) => { setCalleManual(false); setForm((p) => ({ ...p, barrio_destino: e.target.value, direccion_destino: "" })); }} style={iStyle()} disabled={!form.distrito_destino}>
+                            <option value="">{form.distrito_destino ? "Seleccionar barrio" : "Primero elige el distrito"}</option>
+                            {barriosDeDistrito(form.distrito_destino).map((b) => <option key={b} value={b}>{b}</option>)}
                           </select>
                         </div>
                         <div style={{ gridColumn: "span 2" }}>
-                          <SLabel>Dirección</SLabel>
-                          <input value={form.direccion_destino} onChange={(e) => setForm((p) => ({ ...p, direccion_destino: e.target.value }))} style={iStyle()} placeholder="Calle, número..." />
+                          <SLabel>Calle</SLabel>
+                          <select
+                            value={calleManual ? "__manual__" : (callesDeBarrio(form.distrito_destino, form.barrio_destino).includes(form.direccion_destino) ? form.direccion_destino : "")}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v === "__manual__") { setCalleManual(true); setForm((p) => ({ ...p, direccion_destino: "" })); }
+                              else { setCalleManual(false); setForm((p) => ({ ...p, direccion_destino: v })); }
+                            }}
+                            style={iStyle()}
+                            disabled={!form.barrio_destino}
+                          >
+                            <option value="">{form.barrio_destino ? "Seleccionar calle" : "Primero elige el barrio"}</option>
+                            {callesDeBarrio(form.distrito_destino, form.barrio_destino).map((c) => <option key={c} value={c}>{c}</option>)}
+                            {form.barrio_destino && <option value="__manual__">— No la encuentro / escribir a mano —</option>}
+                          </select>
                         </div>
+                        {calleManual && (
+                          <div style={{ gridColumn: "span 2" }}>
+                            <SLabel>Dirección (manual)</SLabel>
+                            <input value={form.direccion_destino} onChange={(e) => setForm((p) => ({ ...p, direccion_destino: e.target.value }))} style={iStyle()} placeholder="Calle, número..." autoFocus />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -2453,6 +2381,7 @@ function MovimientoCestaModal({ open, onClose, productos, movimientos, zonas, on
   const [distrito, setDistrito] = useState("");
   const [barrio, setBarrio] = useState("");
   const [direccion, setDireccion] = useState("");
+  const [calleManual, setCalleManual] = useState(false); // calle no encontrada → dirección a mano
   const [prestamo, setPrestamo] = useState(false); // salida externa marcada como préstamo
   const [cart, setCart] = useState([]);
   const [localError, setLocalError] = useState("");
@@ -2485,7 +2414,8 @@ function MovimientoCestaModal({ open, onClose, productos, movimientos, zonas, on
     setCart([]); setLocalError(""); setFichasCart({});
   }, [tipo]);
   useEffect(() => { setFiltroSubcategoria(""); }, [filtroCategoria]);
-  useEffect(() => { setBarrio(""); }, [distrito]);
+  useEffect(() => { setBarrio(""); setDireccion(""); setCalleManual(false); }, [distrito]);
+  useEffect(() => { setDireccion(""); setCalleManual(false); }, [barrio]);
   useEffect(() => { setSizeQty({}); setZonaQty({}); setLineZonaDestino(""); setLineTamanoDestino(""); }, [selectedProductId]);
   useEffect(() => { resetSeleccion(); }, [sourceZone]); // traslado: cambiar origen resetea producto
 
@@ -2822,8 +2752,9 @@ function MovimientoCestaModal({ open, onClose, productos, movimientos, zonas, on
   if (!open) return null;
 
   const totalUds = cart.reduce((s, c) => s + Number(c.cantidad || 0), 0);
-  const barriosDisp = distrito ? (DISTRITO_BARRIOS[distrito] || []) : [];
-  const DISTRITOS = Object.keys(DISTRITO_BARRIOS);
+  const barriosDisp = barriosDeDistrito(distrito);
+  const callesDisp = callesDeBarrio(distrito, barrio);
+  const DISTRITOS = CALLEJERO_DISTRITOS;
   // Tamaños destino ofrecidos en traslado: TODOS los del producto (permite
   // repotar M12→M20, etc.). La regla tamanoDisponiblePlanta solo limita lo que
   // la UTE puede pedir, no los movimientos internos.
@@ -3083,9 +3014,28 @@ function MovimientoCestaModal({ open, onClose, productos, movimientos, zonas, on
                         </select>
                       </div>
                       <div>
-                        <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b", textTransform: "uppercase", marginBottom: 6 }}>Dirección</div>
-                        <input value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Escribe la dirección de destino" style={sInput} />
+                        <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b", textTransform: "uppercase", marginBottom: 6 }}>Calle</div>
+                        <select
+                          value={calleManual ? "__manual__" : (callesDisp.includes(direccion) ? direccion : "")}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === "__manual__") { setCalleManual(true); setDireccion(""); }
+                            else { setCalleManual(false); setDireccion(v); }
+                          }}
+                          disabled={!barrio}
+                          style={{ ...sInput, opacity: barrio ? 1 : 0.6 }}
+                        >
+                          <option value="">{barrio ? "Seleccionar calle" : "Primero el barrio"}</option>
+                          {callesDisp.map((c) => <option key={c} value={c}>{c}</option>)}
+                          {barrio && <option value="__manual__">— No la encuentro / escribir a mano —</option>}
+                        </select>
                       </div>
+                      {calleManual && (
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b", textTransform: "uppercase", marginBottom: 6 }}>Dirección (manual)</div>
+                          <input value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Escribe la dirección de destino" style={sInput} autoFocus />
+                        </div>
+                      )}
                       <label style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, border: prestamo ? "2px solid #3b82f6" : "1px solid rgba(59,130,246,0.20)", background: prestamo ? "rgba(59,130,246,0.08)" : "#f8fafc", cursor: "pointer", userSelect: "none" }}>
                         <input type="checkbox" checked={prestamo} onChange={(e) => setPrestamo(e.target.checked)} style={{ width: 16, height: 16, margin: 0, flexShrink: 0, cursor: "pointer", accentColor: "#1d4ed8" }} />
                         <div>
