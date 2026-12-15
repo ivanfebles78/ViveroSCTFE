@@ -373,7 +373,7 @@ function coverPage() {
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({ text: "─── ", size: 28, color: COLORS.primary }),
-        new TextRun({ text: "Versión 1.6", size: 24, bold: true, color: COLORS.primary }),
+        new TextRun({ text: "Versión 1.7", size: 24, bold: true, color: COLORS.primary }),
         new TextRun({ text: " ───", size: 28, color: COLORS.primary }),
       ],
       spacing: { before: 400, after: 120 },
@@ -463,8 +463,15 @@ function introduccion() {
       "Si lees este documento en Word o en PDF, los títulos del índice son enlaces clicables. Mantén pulsada la tecla Ctrl y haz clic en cualquier entrada para saltar a la sección correspondiente.",
     ]),
     spacer(160),
-    h2("Novedades de las versiones 1.1 a 1.6"),
+    h2("Novedades de las versiones 1.1 a 1.7"),
     p("Esta edición recoge las funcionalidades incorporadas al sistema desde la primera versión. Encontrarás cada una explicada en su módulo, marcada con un cuadro morado ✨ NOVEDAD."),
+    novedad("Nuevo en la versión 1.7", [
+      "• Dirección por callejero oficial de Santa Cruz de Tenerife: al indicar el destino de una salida se elige Distrito → Barrio → Calle en desplegables encadenados (el barrio depende del distrito y la calle del barrio). Si la calle no aparece, la opción “No la encuentro / escribir a mano” permite teclearla. Disponible en Movimientos, en Pedidos (empresa externa) y en el editor de Aprobaciones (secciones 4.3, 4.4 y 4.4).",
+      "• Las vías aún sin distrito/barrio asignado en el callejero municipal se agrupan bajo “Pendiente”, de modo que siguen pudiendo seleccionarse.",
+      "• Informe “Movimientos externos”: al exportar a Excel, la ubicación de destino se reparte en tres columnas independientes —Distrito, Barrio y Dirección— en lugar de una sola (sección 4.9).",
+      "• Aviso de mantenimiento configurable por el administrador: ventana informativa al entrar (título y mensaje con negrita/subrayado y alineación), con un contador en vivo de los días que faltan hasta la fecha límite mediante el código {dias} (sección 4.11).",
+      "• Se retira el botón “Revertir servido” del listado de pedidos.",
+    ]),
     novedad("Nuevo en la versión 1.6", [
       "• Calendario: aviso de novedades en el menú (círculo rojo con las entradas sin ver), horario laboral 07:00–19:00 para las entradas, y festivos organizados por año (sección 4.14).",
       "• Calendario: modificar o eliminar una entrada ya existente queda reservado al administrador; crear nuevas sigue permitido a los roles con permiso de edición (sección 4.14).",
@@ -955,9 +962,13 @@ function moduloMovimientos() {
     numbered("Indica el destino (Externo, Baja Vivero o Palmetum)."),
     numbered("Selecciona el producto y, opcionalmente, el UUID del lote concreto que sale."),
     numbered("Indica zona origen, tamaño y cantidad."),
-    numbered("Si el destino es Externo, completa los campos de dirección, distrito, barrio y CP."),
+    numbered("Si el destino es Externo, elige la ubicación con el callejero oficial: primero el Distrito, después el Barrio (solo aparecen los del distrito elegido) y por último la Calle (solo las de ese barrio). Si la calle no está en el listado, elige “No la encuentro / escribir a mano” y teclea la dirección."),
     numbered("Marca “Es préstamo” si el material va a volver al vivero (ver módulo de Préstamos)."),
     numbered("Guarda. El stock se descontará automáticamente del lote indicado."),
+    spacer(120),
+    novedad("Nuevo en la versión 1.7 · Callejero oficial", [
+      "La dirección de una salida externa ya no es texto libre: se selecciona en cascada Distrito → Barrio → Calle a partir del callejero de Santa Cruz de Tenerife. Cada nivel filtra al siguiente, y hay una opción “No la encuentro / escribir a mano” para los casos no recogidos. Las vías sin distrito/barrio asignado aún en el callejero municipal aparecen bajo el grupo “Pendiente”.",
+    ]),
     spacer(120),
     warning("Stock insuficiente", [
       "Si intentas registrar una salida superior al stock disponible del lote, el sistema bloqueará la operación. Verifica en Trazabilidad qué cantidad real queda antes de hacer el movimiento.",
@@ -1133,8 +1144,13 @@ function moduloPedidos() {
     numbered("Accede al módulo “Pedidos” → “Nuevo pedido”."),
     numbered("Para cada línea del pedido: selecciona producto, tamaño y cantidad."),
     numbered("Si necesitas más líneas, pulsa “Añadir producto”."),
+    numbered("Indica el destino con el callejero oficial: elige el Distrito, luego el Barrio (solo los del distrito) y por último la Calle (solo las de ese barrio). Si la calle no aparece, usa “No la encuentro / escribir a mano” y teclea la dirección."),
     numbered("Añade una nota explicativa si el pedido tiene contexto especial (campaña, evento, urgencia)."),
     numbered("Guarda. El pedido entra en estado RESERVA y se notifica a los managers."),
+    spacer(120),
+    novedad("Nuevo en la versión 1.7 · Destino por callejero", [
+      "El destino del pedido se elige en cascada Distrito → Barrio → Calle a partir del callejero de Santa Cruz de Tenerife, con la opción “No la encuentro / escribir a mano” si la vía no está recogida. La empresa externa puede, además, repartir un pedido entre varios destinos (cada grupo con su propia dirección). Las vías aún sin distrito/barrio asignado aparecen bajo “Pendiente”.",
+    ]),
     spacer(120),
     h3("4.4.2 Aprobar, denegar o editar (Manager)"),
     numbered("Accede al módulo “Aprobaciones”."),
@@ -1915,7 +1931,7 @@ const doc = new Document({
           children: [
             new Paragraph({
               children: [
-                new TextRun({ text: "Versión 1.6", size: 18, color: COLORS.textMuted }),
+                new TextRun({ text: "Versión 1.7", size: 18, color: COLORS.textMuted }),
                 new TextRun({ text: "\t" }),
                 new TextRun({ text: "Página ", size: 18, color: COLORS.textMuted }),
                 new TextRun({ children: [PageNumber.CURRENT], size: 18, color: COLORS.textMuted }),
