@@ -2934,7 +2934,7 @@ export default function Informes() {
   // Exporta el informe de movimientos externos a CSV (lo abre Excel).
   const exportarExternosExcel = () => {
     const rows = externosVisibles;
-    const headers = ["Fecha", "Producto", "Categoría", "Subcategoría", "Cantidad", "Origen", "Destino", "Ubicación destino", "Registrado por"];
+    const headers = ["Fecha", "Producto", "Categoría", "Subcategoría", "Cantidad", "Origen", "Destino", "Distrito", "Barrio", "Dirección", "Registrado por"];
     const esc = (v) => {
       const s = String(v ?? "");
       return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -2947,7 +2947,9 @@ export default function Informes() {
       r.cantidad ?? "",
       [r.origen_tipo, r.zona_origen, r.tamano_origen].filter(Boolean).join(" · "),
       [r.destino_tipo, r.zona_destino, r.tamano_destino].filter(Boolean).join(" · "),
-      [r.distrito_destino, r.barrio_destino, r.direccion_destino].filter(Boolean).join(" · "),
+      r.distrito_destino || "",
+      r.barrio_destino || "",
+      r.direccion_destino || "",
       r.created_by || "",
     ].map(esc).join(";"));
     const total = rows.reduce((s, r) => s + Number(r?.cantidad || 0), 0);
