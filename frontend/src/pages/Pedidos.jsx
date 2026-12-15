@@ -7,7 +7,7 @@ import { formatUsername } from "../utils/format";
 import { formatFechaCanaria } from "../utils/fecha";
 import { getProductFormatoConfig, getFormatoOptions } from "../utils/formato";
 import { formatCantidad } from "../utils/numero";
-import { DISTRITO_BARRIOS, DISTRITOS } from "../utils/destinos";
+import { CALLEJERO_DISTRITOS, barriosDeDistrito, callesDeBarrio } from "../utils/callejero";
 import {
   getPedidos,
   getProductos,
@@ -19,7 +19,6 @@ import {
   updatePedido,
   cancelarPedido,
   eliminarPedido,
-  revertirServidoPedido,
   descargarPedidoPdf,
   devolverPedido,
   getZonasConfig,
@@ -707,7 +706,7 @@ function PedidoModal({
   const grupoSeqRef = useRef(1);
   // `matriculas`: por línea (lineKey) una lista de IDs/matrículas, una entrada
   // por unidad. Solo se usa para árboles/palmeras en pedidos de la UTE.
-  const makeGrupo = () => ({ _id: grupoSeqRef.current++, distrito: "", barrio: "", direccion: "", cart: {}, matriculas: {} });
+  const makeGrupo = () => ({ _id: grupoSeqRef.current++, distrito: "", barrio: "", direccion: "", calleManual: false, cart: {}, matriculas: {} });
   const [grupos, setGrupos] = useState(() => [makeGrupo()]);
   // Grupo al que se añaden los productos seleccionados en el panel izquierdo.
   const [activeGrupoId, setActiveGrupoId] = useState(null);
@@ -789,7 +788,7 @@ function PedidoModal({
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
   }, [productosConStock, filtroCategoria]);
 
-  const barriosDe = (distrito) => (distrito ? DISTRITO_BARRIOS[distrito] || [] : []);
+  const barriosDe = (distrito) => barriosDeDistrito(distrito);
 
   const activeGrupo = grupos.find((g) => g._id === activeGrupoId) || grupos[0];
 
@@ -822,7 +821,12 @@ function PedidoModal({
     setGrupos((prev) =>
       prev.map((g) =>
         g._id === id
-          ? { ...g, [field]: value, ...(field === "distrito" ? { barrio: "" } : {}) }
+          ? {
+              ...g,
+              [field]: value,
+              ...(field === "distrito" ? { barrio: "", direccion: "", calleManual: false } : {}),
+              ...(field === "barrio" ? { direccion: "", calleManual: false } : {}),
+            }
           : g
       )
     );
@@ -1681,7 +1685,7 @@ function PedidoModal({
                       <div style={labelMini}>Distrito</div>
                       <select value={g.distrito} onChange={(e) => updateGrupo(g._id, "distrito", e.target.value)} style={softInputStyle()}>
                         <option value="">Seleccionar distrito</option>
-                        {DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
+                        {CALLEJERO_DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
                       </select>
                     </div>
                     <div>
@@ -1692,9 +1696,28 @@ function PedidoModal({
                       </select>
                     </div>
                     <div style={{ gridColumn: "span 2" }}>
-                      <div style={labelMini}>Dirección</div>
-                      <input value={g.direccion} onChange={(e) => updateGrupo(g._id, "direccion", e.target.value)} placeholder="Escribe la dirección de destino" style={softInputStyle()} />
+                      <div style={labelMini}>Calle</div>
+                      <select
+                        value={g.calleManual ? "__manual__" : (callesDeBarrio(g.distrito, g.barrio).includes(g.direccion) ? g.direccion : "")}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v === "__manual__") updateGrupo(g._id, "calleManual", true);
+                          else { updateGrupo(g._id, "calleManual", false); updateGrupo(g._id, "direccion", v); }
+                        }}
+                        disabled={!g.barrio}
+                        style={{ ...softInputStyle(), opacity: g.barrio ? 1 : 0.66 }}
+                      >
+                        <option value="">{g.barrio ? "Seleccionar calle" : "Primero el barrio"}</option>
+                        {callesDeBarrio(g.distrito, g.barrio).map((c) => <option key={c} value={c}>{c}</option>)}
+                        {g.barrio && <option value="__manual__">— No la encuentro / escribir a mano —</option>}
+                      </select>
                     </div>
+                    {g.calleManual && (
+                      <div style={{ gridColumn: "span 2" }}>
+                        <div style={labelMini}>Dirección (manual)</div>
+                        <input value={g.direccion} onChange={(e) => updateGrupo(g._id, "direccion", e.target.value)} placeholder="Escribe la dirección de destino" style={softInputStyle()} autoFocus />
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ marginTop: 12 }}>
@@ -1947,7 +1970,7 @@ function PedidoDetalleCellOld({
   // Selector del destino para los productos que se AÑADAN en edición: índice de
   // destinosOriginales, o "new" para crear uno nuevo.
   const [addDestinoSel, setAddDestinoSel] = useState(destinosOriginales.length ? "0" : "new");
-  const [nuevoDestino, setNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "" });
+  const [nuevoDestino, setNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "", calleManual: false });
 
   const resolveAddDestino = () => {
     if (addDestinoSel === "new") {
@@ -2193,7 +2216,8 @@ function PedidoDetalleCellOld({
   const addDestino = resolveAddDestino();
   const addDestinoIncompleto =
     addDestinoSel === "new" && (!addDestino.distrito || !addDestino.barrio || !addDestino.direccion);
-  const barriosNuevoDestino = DISTRITO_BARRIOS[nuevoDestino.distrito] || [];
+  const barriosNuevoDestino = barriosDeDistrito(nuevoDestino.distrito);
+  const callesNuevoDestino = callesDeBarrio(nuevoDestino.distrito, nuevoDestino.barrio);
 
   const removeLinea = (uid) =>
     setEditQty((prev) => {
@@ -2283,18 +2307,18 @@ function PedidoDetalleCellOld({
               <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Distrito</div>
               <select
                 value={nuevoDestino.distrito}
-                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "" }))}
+                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "", direccion: "", calleManual: false }))}
                 style={softInputStyle()}
               >
                 <option value="">Seleccionar distrito</option>
-                {DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
+                {CALLEJERO_DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             </div>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Barrio</div>
               <select
                 value={nuevoDestino.barrio}
-                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, barrio: e.target.value }))}
+                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, barrio: e.target.value, direccion: "", calleManual: false }))}
                 disabled={!nuevoDestino.distrito}
                 style={{ ...softInputStyle(), opacity: nuevoDestino.distrito ? 1 : 0.66 }}
               >
@@ -2303,15 +2327,35 @@ function PedidoDetalleCellOld({
               </select>
             </div>
             <div style={{ gridColumn: "1 / -1" }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Dirección</div>
-              <input
-                type="text"
-                value={nuevoDestino.direccion}
-                onChange={(e) => setNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
-                placeholder="Calle, número…"
-                style={softInputStyle()}
-              />
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Calle</div>
+              <select
+                value={nuevoDestino.calleManual ? "__manual__" : (callesNuevoDestino.includes(nuevoDestino.direccion) ? nuevoDestino.direccion : "")}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__manual__") setNuevoDestino((prev) => ({ ...prev, calleManual: true, direccion: "" }));
+                  else setNuevoDestino((prev) => ({ ...prev, calleManual: false, direccion: v }));
+                }}
+                disabled={!nuevoDestino.barrio}
+                style={{ ...softInputStyle(), opacity: nuevoDestino.barrio ? 1 : 0.66 }}
+              >
+                <option value="">{nuevoDestino.barrio ? "Seleccionar calle" : "Primero el barrio"}</option>
+                {callesNuevoDestino.map((c) => <option key={c} value={c}>{c}</option>)}
+                {nuevoDestino.barrio && <option value="__manual__">— No la encuentro / escribir a mano —</option>}
+              </select>
             </div>
+            {nuevoDestino.calleManual && (
+              <div style={{ gridColumn: "1 / -1" }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>Dirección (manual)</div>
+                <input
+                  type="text"
+                  value={nuevoDestino.direccion}
+                  onChange={(e) => setNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
+                  placeholder="Calle, número…"
+                  style={softInputStyle()}
+                  autoFocus
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -3290,23 +3334,6 @@ export default function Pedidos() {
     }
   };
 
-  // Revertir servido (solo admin): deshace un pedido marcado SERVIDO por error.
-  const onRevertirServido = async (p) => {
-    if (!window.confirm(
-      `¿Revertir el pedido #${p.id}?\n\nSe devolverá al stock lo que salió, se borrarán los movimientos de servicio y el pedido pasará a CADUCADO. Úsalo solo si se marcó como servido por error.`
-    )) return;
-    try {
-      await revertirServidoPedido(p.id);
-      await refrescar();
-      showTimedMessage(`Pedido #${p.id} revertido a caducado y stock repuesto.`, "success");
-    } catch (e) {
-      showTimedMessage(
-        e?.response?.data?.detail || e?.message || "Error al revertir el pedido",
-        "error"
-      );
-    }
-  };
-
   // Eliminación total (solo admin): borra el pedido y sus dependencias.
   const onEliminar = async (p) => {
     if (!window.confirm(`¿Eliminar DEFINITIVAMENTE el pedido #${p.id}? Se borrarán sus líneas, movimientos y solicitudes de modificación. Esta acción no se puede deshacer.`)) return;
@@ -3855,16 +3882,6 @@ export default function Pedidos() {
                                 </button>
                               )}
                             </>
-                          ) : null}
-
-                          {isAdmin && editingId !== p.id && ["SERVIDO", "APROBADO_PARCIAL"].includes(estadoNormalizado(p?.estado)) ? (
-                            <button
-                              onClick={() => onRevertirServido(p)}
-                              title="Revertir un pedido marcado como servido por error: repone stock y lo deja en caducado (solo admin)"
-                              style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(180,83,9,0.55)", background: "#b45309", color: "#fff", fontWeight: 900, cursor: "pointer" }}
-                            >
-                              Revertir servido
-                            </button>
                           ) : null}
 
                           {isAdmin && editingId !== p.id ? (
