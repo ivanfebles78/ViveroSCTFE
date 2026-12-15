@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { getPedidos, getProductos, updatePedido, aprobarPedido, denegarPedido, reabrirPedido, decidirPedido, decidirModificacionPedido, descargarPedidoPdf, verFichaPedido } from "../api/api";
 import { formatUsername } from "../utils/format";
 import { formatCantidad } from "../utils/numero";
-import { DISTRITO_BARRIOS, DISTRITOS } from "../utils/destinos";
+import { CALLEJERO_DISTRITOS, barriosDeDistrito, callesDeBarrio } from "../utils/callejero";
 
 // Per-item state pill colour map.  Mirrors the global `badge()` helper
 // but tuned for the smaller inline pills inside the items table.
@@ -269,7 +269,7 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
   const [addTam, setAddTam] = useState("");
   const [addQty, setAddQty] = useState("1");
   const [addDestIdx, setAddDestIdx] = useState("0"); // índice en destinosList, o "new"
-  const [addNuevoDestino, setAddNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "" });
+  const [addNuevoDestino, setAddNuevoDestino] = useState({ distrito: "", barrio: "", direccion: "", calleManual: false });
 
   // Disponibilidad por (producto, tamaño) que da el backend.
   const dispMap = useMemo(() => {
@@ -980,28 +980,45 @@ function DetallePedidoModal({ pedido, productos = [], onClose, canApprove = fals
                               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
                                 <select
                                   value={addNuevoDestino.distrito}
-                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "" }))}
+                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, distrito: e.target.value, barrio: "", direccion: "", calleManual: false }))}
                                   style={selMini}
                                 >
                                   <option value="">Distrito…</option>
-                                  {DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
+                                  {CALLEJERO_DISTRITOS.map((x) => <option key={x} value={x}>{x}</option>)}
                                 </select>
                                 <select
                                   value={addNuevoDestino.barrio}
-                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, barrio: e.target.value }))}
+                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, barrio: e.target.value, direccion: "", calleManual: false }))}
                                   disabled={!addNuevoDestino.distrito}
                                   style={{ ...selMini, opacity: addNuevoDestino.distrito ? 1 : 0.66 }}
                                 >
                                   <option value="">{addNuevoDestino.distrito ? "Barrio…" : "Primero el distrito"}</option>
-                                  {(DISTRITO_BARRIOS[addNuevoDestino.distrito] || []).map((b) => <option key={b} value={b}>{b}</option>)}
+                                  {barriosDeDistrito(addNuevoDestino.distrito).map((b) => <option key={b} value={b}>{b}</option>)}
                                 </select>
-                                <input
-                                  type="text"
-                                  value={addNuevoDestino.direccion}
-                                  onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
-                                  placeholder="Dirección (calle, número…)"
-                                  style={{ ...selMini, gridColumn: "1 / -1" }}
-                                />
+                                <select
+                                  value={addNuevoDestino.calleManual ? "__manual__" : (callesDeBarrio(addNuevoDestino.distrito, addNuevoDestino.barrio).includes(addNuevoDestino.direccion) ? addNuevoDestino.direccion : "")}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (v === "__manual__") setAddNuevoDestino((prev) => ({ ...prev, calleManual: true, direccion: "" }));
+                                    else setAddNuevoDestino((prev) => ({ ...prev, calleManual: false, direccion: v }));
+                                  }}
+                                  disabled={!addNuevoDestino.barrio}
+                                  style={{ ...selMini, gridColumn: "1 / -1", opacity: addNuevoDestino.barrio ? 1 : 0.66 }}
+                                >
+                                  <option value="">{addNuevoDestino.barrio ? "Calle…" : "Primero el barrio"}</option>
+                                  {callesDeBarrio(addNuevoDestino.distrito, addNuevoDestino.barrio).map((c) => <option key={c} value={c}>{c}</option>)}
+                                  {addNuevoDestino.barrio && <option value="__manual__">— No la encuentro / escribir a mano —</option>}
+                                </select>
+                                {addNuevoDestino.calleManual && (
+                                  <input
+                                    type="text"
+                                    value={addNuevoDestino.direccion}
+                                    onChange={(e) => setAddNuevoDestino((prev) => ({ ...prev, direccion: e.target.value }))}
+                                    placeholder="Dirección (calle, número…)"
+                                    style={{ ...selMini, gridColumn: "1 / -1" }}
+                                    autoFocus
+                                  />
+                                )}
                               </div>
                             ) : null}
                           </div>
