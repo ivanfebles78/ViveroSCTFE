@@ -4568,8 +4568,9 @@ def reporte_movimientos_externos(
     current_user: Usuario = Depends(require_roles(["admin", "manager", "tecnico", "empresa_externa", "ute_manager", "gestor_vivero"])),
 ):
     q = (
-        db.query(Movimiento, Producto)
+        db.query(Movimiento, Producto, PedidoItem)
         .join(Producto, Producto.id == Movimiento.producto_id)
+        .outerjoin(PedidoItem, PedidoItem.id == Movimiento.pedido_item_id)
         .filter(func.lower(Movimiento.origen_tipo) == "vivero")
         .filter(
             or_(
@@ -4633,9 +4634,10 @@ def reporte_movimientos_externos(
             "distrito_destino": mov.distrito_destino,
             "barrio_destino": mov.barrio_destino,
             "direccion_destino": mov.direccion_destino,
+            "matriculas": _parse_matriculas(getattr(item, "matriculas", None)) if item else [],
             "created_by": mov.created_by,
         }
-        for mov, prod in rows
+        for mov, prod, item in rows
     ]
     
     

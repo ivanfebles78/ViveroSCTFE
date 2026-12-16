@@ -62,6 +62,22 @@ function ordenarTamanos(tams) {
   });
 }
 
+// ¿La fila del informe corresponde a un árbol o palmera? (por subcategoría)
+function esArbolOPalmera(row) {
+  const s = String(row?.producto_subcategoria || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+  return s === "arbol" || s === "palmera";
+}
+
+// Texto de la matrícula/identificador de una fila: las une por coma o "-" si no tiene.
+function matriculaTexto(row) {
+  const m = Array.isArray(row?.matriculas) ? row.matriculas.filter(Boolean) : [];
+  return m.length ? m.join(", ") : "-";
+}
+
 const DISTRICTS = [
   "Anaga",
   "Centro-Ifara",
@@ -1282,13 +1298,15 @@ async function exportReportToPdf({
   }
 
   if (activeReport === "externos" && Array.isArray(externosData)) {
+    const conArbPdf = externosData.some(esArbolOPalmera);
     autoTable(doc, {
       startY: y,
       theme: "grid",
-      head: [["Fecha", "Producto", "Cantidad", "Origen", "Destino", "Ubicación destino", "Registrado por"]],
+      head: [["Fecha", "Producto", ...(conArbPdf ? ["Matrícula / ID"] : []), "Cantidad", "Origen", "Destino", "Ubicación destino", "Registrado por"]],
       body: externosData.map((row) => [
         fmtFecha(row.fecha_movimiento),
         row.producto_nombre || "—",
+        ...(conArbPdf ? [esArbolOPalmera(row) ? matriculaTexto(row) : "-"] : []),
         fmtNum(row.cantidad),
         `${row.origen_tipo || "—"}${row.zona_origen ? ` · ${row.zona_origen}` : ""}${row.tamano_origen ? ` · ${row.tamano_origen}` : ""}`,
         `${row.destino_tipo || "—"}${row.zona_destino ? ` · ${row.zona_destino}` : ""}${row.tamano_destino ? ` · ${row.tamano_destino}` : ""}`,
@@ -1895,6 +1913,12 @@ export default function Informes() {
   // Total de elementos (suma de cantidades) del informe externos.
   const externosTotal = useMemo(
     () => externosVisibles.reduce((s, r) => s + Number(r?.cantidad || 0), 0),
+    [externosVisibles]
+  );
+  // La columna "Matrícula / ID" (identificador del árbol/palmera) solo se muestra
+  // cuando el informe involucra algún árbol o palmera.
+  const externosTieneArboles = useMemo(
+    () => externosVisibles.some(esArbolOPalmera),
     [externosVisibles]
   );
 
@@ -2934,7 +2958,8 @@ export default function Informes() {
   // Exporta el informe de movimientos externos a CSV (lo abre Excel).
   const exportarExternosExcel = () => {
     const rows = externosVisibles;
-    const headers = ["Fecha", "Producto", "Categoría", "Subcategoría", "Cantidad", "Origen", "Destino", "Distrito", "Barrio", "Dirección", "Registrado por"];
+    const conArb = externosTieneArboles;
+    const headers = ["Fecha", "Producto", "Categoría", "Subcategoría", ...(conArb ? ["Matrícula / ID"] : []), "Cantidad", "Origen", "Destino", "Distrito", "Barrio", "Dirección", "Registrado por"];
     const esc = (v) => {
       const s = String(v ?? "");
       return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -2944,6 +2969,7 @@ export default function Informes() {
       r.producto_nombre || "",
       r.producto_categoria || "",
       r.producto_subcategoria || "",
+      ...(conArb ? [esArbolOPalmera(r) ? matriculaTexto(r) : "-"] : []),
       r.cantidad ?? "",
       [r.origen_tipo, r.zona_origen, r.tamano_origen].filter(Boolean).join(" · "),
       [r.destino_tipo, r.zona_destino, r.tamano_destino].filter(Boolean).join(" · "),
@@ -2953,7 +2979,10 @@ export default function Informes() {
       r.created_by || "",
     ].map(esc).join(";"));
     const total = rows.reduce((s, r) => s + Number(r?.cantidad || 0), 0);
-    const csv = [headers.join(";"), ...lineas, "", `Total elementos;;;;${total}`].join("\r\n");
+    // La columna "Cantidad" es la 5ª (índice 4) o la 6ª (índice 5) si hay matrícula.
+    const totalRow = [...Array(conArb ? 5 : 4).fill(""), total];
+    totalRow[0] = "Total elementos";
+    const csv = [headers.join(";"), ...lineas, "", totalRow.join(";")].join("\r\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -4483,6 +4512,7 @@ Productos con fecha de caducidad
                         <th style={thStyle()}>Producto</th>
                         <th style={thStyle()}>Categoría</th>
                         <th style={thStyle()}>Subcategoría</th>
+                        {externosTieneArboles && <th style={thStyle()}>Matrícula / ID</th>}
                         <th style={thStyle()}>Cantidad</th>
                         <th style={thStyle()}>Origen</th>
                         <th style={thStyle()}>Destino</th>
@@ -4497,6 +4527,7 @@ Productos con fecha de caducidad
                           <td style={tdStyle()}>{row.producto_nombre}</td>
                           <td style={tdStyle()}>{row.producto_categoria || "—"}</td>
                           <td style={tdStyle()}>{row.producto_subcategoria || "—"}</td>
+                          {externosTieneArboles && <td style={tdStyle()}>{esArbolOPalmera(row) ? matriculaTexto(row) : "-"}</td>}
                           <td style={tdStyle()}>{fmtNum(row.cantidad)}</td>
                           <td style={tdStyle()}>
                             {row.origen_tipo || "—"} {row.zona_origen ? `· ${row.zona_origen}` : ""} {row.tamano_origen ? `· ${row.tamano_origen}` : ""}
