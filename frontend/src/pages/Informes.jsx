@@ -1874,22 +1874,30 @@ export default function Informes() {
   const [externosSearched, setExternosSearched] = useState(false);
   const [showResumenSalidas, setShowResumenSalidas] = useState(false);
   const [externosCategoria, setExternosCategoria] = useState("");
-  const [externosSubcategoria, setExternosSubcategoria] = useState("");
+  // Selección MÚLTIPLE de subcategorías (estilo filtro de columna de Excel).
+  // Conjunto vacío = todas. Se aplica en cliente sobre los datos ya cargados.
+  const [externosSubcats, setExternosSubcats] = useState([]);
+  const [externosSubcatMenuOpen, setExternosSubcatMenuOpen] = useState(false);
   const [externosProducto, setExternosProducto] = useState("");
 
-  // Filas del informe externos filtradas además por nombre de producto (cliente).
+  // Filas del informe externos filtradas además por nombre de producto y por el
+  // conjunto de subcategorías seleccionadas (ambos en cliente).
   const externosVisibles = useMemo(() => {
     const term = normalizarBusqueda(externosProducto);
+    const subSet = externosSubcats.length ? new Set(externosSubcats) : null;
     const base = Array.isArray(externosData) ? externosData : [];
-    if (!term) return base;
-    return base.filter((r) =>
-      normalizarBusqueda(r?.producto_nombre).includes(term) ||
-      normalizarBusqueda(r?.producto_nombre_cientifico).includes(term) ||
-      normalizarBusqueda(r?.producto_nombre_natural).includes(term) ||
-      normalizarBusqueda(r?.producto_categoria).includes(term) ||
-      normalizarBusqueda(r?.producto_subcategoria).includes(term)
-    );
-  }, [externosData, externosProducto]);
+    return base.filter((r) => {
+      if (subSet && !subSet.has(String(r?.producto_subcategoria || "").trim())) return false;
+      if (!term) return true;
+      return (
+        normalizarBusqueda(r?.producto_nombre).includes(term) ||
+        normalizarBusqueda(r?.producto_nombre_cientifico).includes(term) ||
+        normalizarBusqueda(r?.producto_nombre_natural).includes(term) ||
+        normalizarBusqueda(r?.producto_categoria).includes(term) ||
+        normalizarBusqueda(r?.producto_subcategoria).includes(term)
+      );
+    });
+  }, [externosData, externosProducto, externosSubcats]);
 
   // Categorías/subcategorías para los filtros del informe de movimientos externos.
   const externosCategorias = useMemo(() => {
@@ -1900,16 +1908,16 @@ export default function Informes() {
     }
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
   }, [productos]);
-  const externosSubcategorias = useMemo(() => {
-    if (!externosCategoria) return [];
+  // Subcategorías realmente presentes en el informe cargado (para el filtro
+  // múltiple estilo Excel: se marcan las que existen en los datos).
+  const externosSubcatsDisponibles = useMemo(() => {
     const set = new Set();
-    for (const p of (Array.isArray(productos) ? productos : [])) {
-      if (String(p?.categoria || "").trim() !== externosCategoria) continue;
-      const s = String(p?.subcategoria || "").trim();
+    for (const r of (Array.isArray(externosData) ? externosData : [])) {
+      const s = String(r?.producto_subcategoria || "").trim();
       if (s) set.add(s);
     }
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
-  }, [productos, externosCategoria]);
+  }, [externosData]);
   // Total de elementos (suma de cantidades) del informe externos.
   const externosTotal = useMemo(
     () => externosVisibles.reduce((s, r) => s + Number(r?.cantidad || 0), 0),
@@ -2925,7 +2933,8 @@ export default function Informes() {
         barrio: barrio || undefined,
         direccion: direccion || undefined,
         categoria: externosCategoria || undefined,
-        subcategoria: externosSubcategoria || undefined,
+        // La subcategoría se filtra en cliente (selección múltiple), así que no
+        // se envía al backend: se cargan todas las de la categoría elegida.
       });
       setExternosData(Array.isArray(data) ? data.map(fixMovTamano) : []);
       setExternosSearched(true);
@@ -2949,7 +2958,8 @@ export default function Informes() {
     setBarrio("");
     setDireccion("");
     setExternosCategoria("");
-    setExternosSubcategoria("");
+    setExternosSubcats([]);
+    setExternosSubcatMenuOpen(false);
     setExternosProducto("");
     setExternosData([]);
     setExternosSearched(false);
@@ -4448,7 +4458,7 @@ Productos con fecha de caducidad
                 <div style={{ marginBottom: 8, fontWeight: 900, color: "#0f172a" }}>Categoría</div>
                 <select
                   value={externosCategoria}
-                  onChange={(e) => { setExternosCategoria(e.target.value); setExternosSubcategoria(""); }}
+                  onChange={(e) => { setExternosCategoria(e.target.value); setExternosSubcats([]); }}
                   style={softInputStyle()}
                 >
                   <option value="">Todas</option>
@@ -4456,17 +4466,47 @@ Productos con fecha de caducidad
                 </select>
               </div>
 
-              <div>
-                <div style={{ marginBottom: 8, fontWeight: 900, color: "#0f172a" }}>Subcategoría</div>
-                <select
-                  value={externosSubcategoria}
-                  onChange={(e) => setExternosSubcategoria(e.target.value)}
-                  style={softInputStyle()}
-                  disabled={!externosCategoria || externosSubcategorias.length === 0}
+              <div style={{ position: "relative" }}>
+                <div style={{ marginBottom: 8, fontWeight: 900, color: "#0f172a" }}>Subcategorías</div>
+                <button
+                  type="button"
+                  onClick={() => setExternosSubcatMenuOpen((o) => !o)}
+                  disabled={externosSubcatsDisponibles.length === 0}
+                  style={{ ...softInputStyle(), textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: externosSubcatsDisponibles.length === 0 ? "not-allowed" : "pointer", opacity: externosSubcatsDisponibles.length === 0 ? 0.6 : 1 }}
                 >
-                  <option value="">{externosCategoria ? "Todas" : "Elige categoría"}</option>
-                  {externosSubcategorias.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {externosSubcatsDisponibles.length === 0
+                      ? "Genera el informe primero"
+                      : externosSubcats.length === 0
+                      ? "Todas"
+                      : externosSubcats.length === 1
+                      ? externosSubcats[0]
+                      : `${externosSubcats.length} seleccionadas`}
+                  </span>
+                  <span style={{ color: "#64748b" }}>▾</span>
+                </button>
+                {externosSubcatMenuOpen && externosSubcatsDisponibles.length > 0 && (
+                  <div style={{ position: "absolute", zIndex: 30, top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 12px 30px rgba(2,6,23,0.18)", maxHeight: 260, overflowY: "auto", padding: 8 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 8px 8px", borderBottom: "1px solid #f1f5f9", marginBottom: 6 }}>
+                      <button type="button" onClick={() => setExternosSubcats([...externosSubcatsDisponibles])} style={{ background: "none", border: "none", color: "#0f766e", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>Todas</button>
+                      <button type="button" onClick={() => setExternosSubcats([])} style={{ background: "none", border: "none", color: "#64748b", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>Ninguna</button>
+                    </div>
+                    {externosSubcatsDisponibles.map((s) => {
+                      const checked = externosSubcats.includes(s);
+                      return (
+                        <label key={s} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => setExternosSubcats((prev) => checked ? prev.filter((x) => x !== s) : [...prev, s])}
+                            style={{ width: 16, height: 16, accentColor: "#0f766e", cursor: "pointer" }}
+                          />
+                          {s}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: "flex", alignItems: "flex-end" }}>
